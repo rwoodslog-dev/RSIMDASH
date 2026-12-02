@@ -196,5 +196,6 @@ async function quiet() { if (dirty) return; try { const j = await (await fetch("
   const n = JSON.stringify([j.profiles.map(p => p.id + p.updated), j.wheel, (j.status || {}).at]); if (sig && n !== sig) load(); sig = n; } catch (e) {} }
 load().then(quiet); setInterval(quiet, 10000);
 </script>
+<script src="ffb-wizard.js"></script>
 </body>
 </html>

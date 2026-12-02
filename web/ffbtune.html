@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060606">
+<link rel="icon" href="icon-192.png">
+<title>RSIM · Réglage FFB</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.4 sans-serif; padding-bottom:40px; }
+  header { display:flex; align-items:center; gap:10px; padding:12px 14px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; }
+  input, select, button { font:inherit; padding:7px 10px; }
+  button { cursor:pointer; }
+  .wrap { max-width:820px; margin:0 auto; padding:10px 12px; }
+  .card { padding:12px; margin-bottom:12px; background:#101010; border:1px solid #2a2a2a; }
+  .card h2 { margin:0 0 8px; font-size:15px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 8px; background:#1b1b1b; border:1px solid #333; }
+  .chip.ok { border-color:#21e05d; color:#21e05d; } .chip.ko { border-color:#ffb000; color:#ffb000; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bar select { flex:1; min-width:200px; }
+  .tabs { display:flex; gap:6px; margin:4px 0 12px; } .tabs button { flex:1; padding:11px; }
+  .tabs button.on { background:#e10600; border-color:#e10600; color:#fff; }
+  .hint { color:#9b9b9b; font-size:13px; } .ok { color:#21e05d; } .warn { color:#ffb000; }
+  .tune { display:grid; grid-template-columns: minmax(0, 1fr) 64px 46px 64px; gap:6px; align-items:center; margin:5px 0; }
+  .tune button { padding:12px 0; font-size:20px; font-weight:900; }
+  .tune .lv { text-align:center; font-weight:900; font-size:16px; }
+  .tune small { display:block; color:#9b9b9b; font-size:11px; }
+  .probs { display:flex; gap:6px; flex-wrap:wrap; } .probs button { font-size:12px; padding:9px 12px; }
+  .probs button.on { background:#e10600; border-color:#e10600; color:#fff; }
+  .chg div { padding:6px 8px; margin:4px 0; background:#161616; border-left:4px solid #444; }
+  .chg .ph { border-color:#21e05d; } .chg .gm { border-color:#ffb000; background:#1d1608; } .chg .er { border-color:#e10600; }
+  table { width:100%; border-collapse:collapse; } td, th { padding:5px 4px; border-bottom:1px solid #222; text-align:left; }
+  td.n, th.n { text-align:right; white-space:nowrap; }
+  td input { width:80px; text-align:right; }
+  .diff { color:#ffb000; font-weight:700; }
+  .eqg { display:grid; grid-template-columns: repeat(6, 1fr); gap:6px; text-align:center; font-size:12px; color:#9b9b9b; }
+  .eqg input { width:100%; text-align:center; }
+  .row2 { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .sw { display:flex; gap:8px; align-items:center; }
+  .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); padding:9px 16px; display:none; z-index:60; background:#1b1b1b; border:1px solid #e10600; }
+  .hide { display:none; }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header>
+  <a href="index.html?home">⌂ Menu</a><h1>Réglage FFB</h1>
+  <div class="chips"><span class="chip" id="cMoza">Moza…</span><span class="chip" id="cGame">Jeu…</span></div>
+</header>
+<div class="wrap">
+  <div class="card">
+    <div class="bar"><select id="sel"></select><button class="pri" id="bWiz">🧭 Nouveau réglage (questions)</button></div>
+    <div class="hint" id="selInfo" style="margin-top:6px"></div>
+  </div>
+  <div class="tabs"><button id="tLive" class="on">🏁 Test en direct</button><button id="tPH">🎡 Pit House / base</button></div>
+
+  <!-- ============ TEST EN DIRECT ============ -->
+  <div id="pLive">
+    <div class="card">
+      <label class="sw"><input type="checkbox" id="auto" checked> Envoyer chaque changement directement à la base Moza</label>
+      <div class="hint">Roule, puis touche <b>−</b> ou <b>+</b> sur ce que tu veux sentir. Les réglages de la base changent tout de suite. Ceux du jeu s'affichent en orange : à changer à la main dans le jeu.</div>
+    </div>
+    <div class="card"><h2>Je veux sentir…</h2><div id="tunes"></div></div>
+    <div class="card"><h2>Ce qui ne va pas</h2><div class="probs" id="probs"></div></div>
+    <div class="card"><h2>Derniers changements</h2><div class="chg" id="chg"><div class="hint">Rien pour l'instant.</div></div>
+      <div class="row2"><button id="bUndo">↶ Annuler</button><button id="bResend">⟳ Renvoyer tout à la base</button></div></div>
+    <div class="card"><h2>Réglages actuels</h2><div id="cur"></div></div>
+  </div>
+
+  <!-- ============ PIT HOUSE / BASE ============ -->
+  <div id="pPH" class="hide">
+    <div class="card">
+      <div class="hint">⚠ <b>Ferme MOZA Pit House</b> : la base n'accepte qu'un seul logiciel à la fois. Le jeu peut rester ouvert.</div>
+      <div class="row2"><button id="bRead">⟲ Lire la base</button><button class="pri" id="bSendP">⬆ Envoyer le profil à la base</button></div>
+      <div class="hint" id="phMsg" style="margin-top:6px"></div>
+    </div>
+    <div class="card"><h2>Base · profil</h2>
+      <table><thead><tr><th>Réglage</th><th class="n">Base (lu)</th><th class="n">Profil</th></tr></thead><tbody id="phT"></tbody></table>
+      <div class="hint" style="margin:12px 0 4px">Égaliseur (%) · profil</div><div class="eqg" id="phEq"></div>
+      <div class="hint" id="phEqBase" style="margin-top:4px"></div>
+      <div class="row2"><button id="bSendEd">⬆ Envoyer ces valeurs</button><button id="bSaveEd">💾 Enregistrer dans le profil</button><button id="bTake">⬇ Prendre les valeurs de la base</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="api.js"></script>
+<script>
+"use strict";
+if (RSIMAPI.needsSetup) location.href = "settings.html?first=1";
+const $ = id => document.getElementById(id);
+const toast = m => { const t = $("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 2400); };
+const post = (u, b) => fetch(u, { method: "POST", body: JSON.stringify(b || {}) }).then(r => r.json());
+const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const clone = o => JSON.parse(JSON.stringify(o));
+var META = {}, PROFILES = [];
+let P = null, S = null, START = null, RES = null, undo = [], BASE_READ = null;
+$("auto").checked = localStorage.getItem("rsimFfbAuto") !== "0";
+$("auto").onchange = () => localStorage.setItem("rsimFfbAuto", $("auto").checked ? "1" : "0");
+
+const TUNES = [
+  ["torqueAdj", "Force générale", "Limite de couple", 5],
+  ["road", "Vibrations de la route", "Grain, texture"], ["bumps", "Bosses / compressions", ""], ["kerbs", "Vibreurs", "Réglage du jeu"],
+  ["front", "Perte d'adhérence avant", "Sous-virage : le volant s'allège"], ["rear", "Perte d'adhérence arrière", "Survirage : contre-braquage"],
+  ["abs", "Freinage / ABS", "Blocage des roues"], ["tc", "Patinage (TC)", "À l'accélération"], ["weight", "Poids en appui", "Courbes rapides"],
+  ["calm", "Volant calme ← → vif", "− = plus calme · + = plus vif", 1, true], ["precision", "Tenue au centre", "Ligne droite"],
+];
+const PROBS = [["oscill", "Oscille"], ["clip", "Plafonne"], ["notchy", "À-coups"], ["dead", "Mort au centre"], ["grainy", "Grésille"], ["tiring", "Fatigue les bras"]];
+const L = () => window.RSIMFFBWizard.LABELS;
+
+// ------------------------------------------------------------ chargement
+async function load(selId) {
+  try { const j = await (await fetch("api/ffb")).json(); META = j; PROFILES = j.profiles || []; } catch (e) { toast("PC injoignable"); return; }
+  let cur = {}; try { cur = await (await fetch("api/ffb/current")).json(); } catch (e) {}
+  $("cGame").textContent = cur.game ? "🚗 " + cur.game + (cur.car ? " · " + cur.car : "") : "Aucun jeu lancé";
+  const list = PROFILES.filter(p => ((p.wheel || {}).brand || "Moza") === "Moza");
+  list.sort((a, b) => (b.wizard ? 1 : 0) - (a.wizard ? 1 : 0) || (a.auto ? 1 : 0) - (b.auto ? 1 : 0) || a.name.localeCompare(b.name));
+  $("sel").innerHTML = list.length ? list.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.auto ? " · auto" : ""}</option>`).join("")
+    : `<option value="">Aucun profil : lance « Nouveau réglage »</option>`;
+  const want = selId || localStorage.getItem("rsimFfbTune") ||
+    ((list.find(p => p.game === cur.game && p.wizard) || list.find(p => p.game === cur.game) || {}).id);
+  if (want && list.some(p => p.id === want)) $("sel").value = want;
+  pick();
+}
+function guessCar(p) { const m = (p.match || []).join(" ") + " " + p.name.toLowerCase();
+  return p.game === "AC Rally" || /rall/.test(m) ? "rally" : /hyper|lmp|lmh|lmdh|proto/.test(m) ? "proto" : /drift/.test(m) ? "drift" : /formul|f1|f2|f3|f4/.test(m) ? "form" : "gt3"; }
+function pick() {
+  P = PROFILES.find(p => p.id === $("sel").value) || null; undo = [];
+  if (!P) { $("selInfo").textContent = ""; renderAll(); return; }
+  localStorage.setItem("rsimFfbTune", P.id);
+  if (P.wizard) { S = clone(P.wizard); START = P.wizard_start || null; }
+  else { S = { game: P.game, car: guessCar(P), strength: "keep", probs: [] }; START = { base: clone(P.base || {}), eq: clone(P.eq || [100, 100, 100, 100, 100, 100]) }; }
+  S.probs = S.probs || [];
+  RES = calc();
+  $("selInfo").innerHTML = P.wizard ? `${esc(P.game)} · réglé par questions. Chaque changement est enregistré tout seul.`
+    : `${esc(P.game)} · ce profil n'a pas été créé par les questions : au premier changement, RSIM crée une copie « réglage » (l'original reste intact).`;
+  renderAll();
+}
+const calc = () => window.RSIMFFBWizard.compute(S, START);
+
+// ------------------------------------------------------------ test en direct
+function renderTunes() {
+  $("tunes").innerHTML = TUNES.map(([k, l, sub, step, inv]) => { const v = +S?.[k] || 0, show = k === "torqueAdj" ? (v > 0 ? "+" : "") + v + "%" : inv ? (-v > 0 ? "+" : "") + (-v) : (v > 0 ? "+" : "") + v;
+    return `<div class="tune"><span><b>${l}</b><small>${sub}</small></span><button data-k="${k}" data-d="-1">−</button><span class="lv">${show}</span><button data-k="${k}" data-d="1">+</button></div>`; }).join("");
+  $("tunes").querySelectorAll("button").forEach(b => b.onclick = () => { const t = TUNES.find(x => x[0] === b.dataset.k); let d = +b.dataset.d * (t[3] || 1); if (t[4]) d = -d; change(t[0], d); });
+  $("probs").innerHTML = PROBS.map(([k, l]) => `<button data-p="${k}" class="${(S && S.probs || []).includes(k) ? "on" : ""}">${l}</button>`).join("");
+  $("probs").querySelectorAll("button").forEach(b => b.onclick = () => change("probs", b.dataset.p));
+}
+async function change(k, d) {
+  if (!P) return toast("Choisis ou crée un profil");
+  undo.push({ S: clone(S), RES: clone(RES) });
+  if (k === "probs") S.probs = S.probs.includes(d) ? S.probs.filter(x => x !== d) : S.probs.concat(d);
+  else if (k === "torqueAdj") S.torqueAdj = Math.max(-50, Math.min(50, (+S.torqueAdj || 0) + d));
+  else S[k] = Math.max(-4, Math.min(4, (+S[k] || 0) + d));
+  await commit(RES);
+}
+async function commit(prev) {
+  RES = calc();
+  const dBase = {}, rows = [];
+  Object.keys(RES.base).forEach(k => { if (prev.base[k] !== RES.base[k]) { dBase[k] = RES.base[k]; rows.push(["ph", (L()[k] || k) + " : " + prev.base[k] + " → " + RES.base[k]]); } });
+  const eqCh = RES.eq.some((v, i) => v !== prev.eq[i]);
+  if (eqCh) rows.push(["ph", "Égaliseur : " + RES.eq.map((v, i) => v !== prev.eq[i] ? `<b>${["10", "15", "25", "40", "60", "100"][i]} Hz ${prev.eq[i]}→${v}</b>` : "").filter(Boolean).join(" · ")]);
+  const pg = Object.fromEntries(prev.game);
+  RES.game.forEach(([k, v]) => { if (pg[k] !== v) rows.push(["gm", "🎮 À changer dans " + esc(S.game) + " : <b>" + esc(k) + "</b> " + esc(pg[k] ?? "—") + " → <b>" + esc(v) + "</b>"]); });
+  if (!rows.length) rows.push(["", "Aucun réglage ne bouge pour ça (limite atteinte, ou réglage absent de ce jeu)."]);
+  let sent = "";
+  if ($("auto").checked && (Object.keys(dBase).length || eqCh)) {
+    const r = await post("api/moza/apply", { base: dBase, eq: (eqCh || "roadSens" in dBase) ? RES.eq : null }).catch(e => ({ ok: false, error: "PC injoignable" }));
+    sent = r.ok ? "ok" : r.error; setMoza(r.ok, r.ok ? "Base Moza ✓" : r.error);
+  }
+  await saveProfile();
+  $("chg").innerHTML = rows.map(([c, t]) => `<div class="${c === "ph" ? (sent && sent !== "ok" ? "er" : "ph") : c}">${c === "ph" ? (sent === "ok" ? "✓ " : sent ? "✗ " : "") : ""}${t}</div>`).join("")
+    + (sent && sent !== "ok" ? `<div class="er">Base non modifiée : ${esc(sent)}</div>` : "");
+  renderTunes(); renderCur(); renderPH();
+}
+async function saveProfile() {
+  if (!P.wizard) {      // premiere retouche d'un profil "manuel" : on travaille sur une copie
+    P = clone(P); delete P.id; P.auto = false; delete P.sources; delete P.wheel_raw;
+    P.name = P.name.replace(/ \(auto\)$/, "") + " · réglage"; P.wizard_start = START;
+  }
+  P.wizard = clone(S); P.base = RES.base; P.eq = RES.eq; P.game_settings = RES.game;
+  P.notes = "Réglé en direct dans RSIM.\n" + RES.why.join("\n") + (RES.gameNote ? "\n" + RES.gameNote : "");
+  const old = P.id; const r = await post("api/ffb", P); P.id = r.id;
+  if (!old) { const keep = { S, START, RES, undo }; await load(P.id); ({ S, START, RES, undo } = keep); }
+  else { const i = PROFILES.findIndex(p => p.id === P.id); if (i >= 0) PROFILES[i] = P; }
+}
+function renderCur() {
+  if (!RES) { $("cur").innerHTML = ""; return; }
+  $("cur").innerHTML = `<table>${Object.keys(L()).map(k => `<tr><td>${L()[k]}</td><td class="n">${RES.base[k]}</td></tr>`).join("")}</table>
+    <div class="hint" style="margin-top:6px">Égaliseur : ${RES.eq.map((v, i) => ["10", "15", "25", "40", "60", "100"][i] + " Hz " + v + "%").join(" · ")}</div>
+    <h2 style="margin-top:12px">Dans ${esc(S.game)}</h2><table>${RES.game.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>`).join("")}</table>
+    ${RES.gameNote ? `<div class="hint">ℹ ${esc(RES.gameNote)}</div>` : ""}`;
+}
+$("bUndo").onclick = async () => { const u = undo.pop(); if (!u) return toast("Rien à annuler"); const prev = RES; S = u.S; await commit(prev); };
+$("bResend").onclick = () => sendAll(RES && RES.base, RES && RES.eq);
+
+// ------------------------------------------------------------ Pit House / base
+function setMoza(ok, txt) { const c = $("cMoza"); c.className = "chip " + (ok ? "ok" : "ko"); c.textContent = txt; }
+async function mozaStatus() { try { const j = await (await fetch("api/moza")).json();
+  setMoza(j.ok, j.ok ? "Moza · " + (j.port || j.ports.join(", ")) : (j.error ? "Moza : " + j.error : "Base Moza non trouvée")); } catch (e) { setMoza(false, "PC injoignable"); } }
+async function sendAll(base, eq) {
+  if (!base) return toast("Pas de réglages");
+  $("phMsg").textContent = "Envoi…";
+  const r = await post("api/moza/apply", { base, eq }).catch(() => ({ ok: false, error: "PC injoignable" }));
+  $("phMsg").innerHTML = r.ok ? `<span class="ok">✓ Envoyé à la base (${r.acks}/${r.total} confirmés)</span>` : `<span class="warn">✗ ${esc(r.error)}</span>`;
+  setMoza(r.ok, r.ok ? "Base Moza ✓" : r.error); toast(r.ok ? "Réglages envoyés à la base" : r.error);
+  if (r.ok) readBase(true);
+}
+async function readBase(quiet) {
+  if (!quiet) $("phMsg").textContent = "Lecture…";
+  const r = await fetch("api/moza/read").then(x => x.json()).catch(() => ({ ok: false, error: "PC injoignable" }));
+  if (r.ok) { BASE_READ = r; if (!quiet) $("phMsg").innerHTML = `<span class="ok">✓ Base lue (${esc(r.port)})</span>`; setMoza(true, "Moza · " + r.port); }
+  else { if (!quiet) $("phMsg").innerHTML = `<span class="warn">✗ ${esc(r.error)}</span>`; setMoza(false, r.error); }
+  renderPH();
+}
+function renderPH() {
+  const b = (P && P.base) || {}, rb = (BASE_READ && BASE_READ.base) || {};
+  $("phT").innerHTML = Object.keys(L()).map(k => `<tr><td>${L()[k]}</td><td class="n ${rb[k] != null && rb[k] !== b[k] ? "diff" : ""}">${rb[k] ?? "—"}</td>
+    <td class="n"><input type="number" data-k="${k}" value="${b[k] ?? ""}"></td></tr>`).join("");
+  const eq = (P && P.eq) || [100, 100, 100, 100, 100, 100];
+  $("phEq").innerHTML = ["10 Hz", "15 Hz", "25 Hz", "40 Hz", "60 Hz", "100 Hz"].map((h, i) => `<div>${h}<input type="number" min="0" max="400" step="5" data-e="${i}" value="${eq[i] ?? 100}"></div>`).join("");
+  $("phEqBase").textContent = BASE_READ && BASE_READ.eq ? "Base (lu) : " + BASE_READ.eq.map(v => v ?? "—").join(" · ") : "";
+}
+const edited = () => { const base = {}, eq = [];
+  $("phT").querySelectorAll("[data-k]").forEach(i => { if (i.value !== "") base[i.dataset.k] = +i.value; });
+  $("phEq").querySelectorAll("[data-e]").forEach(i => eq[+i.dataset.e] = +i.value); return { base, eq }; };
+$("bRead").onclick = () => readBase(false);
+$("bSendP").onclick = () => P ? sendAll(P.base, P.eq) : toast("Choisis un profil");
+$("bSendEd").onclick = () => { const e = edited(); sendAll(e.base, e.eq); };
+$("bSaveEd").onclick = async () => { if (!P) return; const e = edited(); P.base = Object.assign({}, P.base, e.base); P.eq = e.eq;
+  if (P.wizard) { START = { base: clone(P.base), eq: clone(P.eq) }; P.wizard_start = START;     // nouveau point de depart = ces valeurs
+    P.wizard = S = { game: P.game, car: S.car, strength: "keep", probs: [] }; }
+  const r = await post("api/ffb", P); P.id = r.id; toast("Profil enregistré"); load(P.id); };
+$("bTake").onclick = () => { if (!BASE_READ) return toast("Lis la base d'abord"); const rb = BASE_READ.base;
+  $("phT").querySelectorAll("[data-k]").forEach(i => { if (rb[i.dataset.k] != null) i.value = rb[i.dataset.k]; });
+  (BASE_READ.eq || []).forEach((v, i) => { const x = $("phEq").querySelector(`[data-e="${i}"]`); if (x && v != null) x.value = v; }); toast("Valeurs de la base copiées : « Enregistrer dans le profil » pour garder"); };
+
+// ------------------------------------------------------------ divers
+function renderAll() { renderTunes(); renderCur(); renderPH(); $("chg").innerHTML = '<div class="hint">Rien pour l\'instant.</div>'; }
+$("sel").onchange = pick;
+$("bWiz").onclick = () => window.RSIMFFBWizard.start();
+window.onFFBWizardSaved = p => { localStorage.setItem("rsimFfbTune", p.id); load(p.id); if ($("auto").checked) sendAll(p.base, p.eq); };
+$("tLive").onclick = () => { $("tLive").classList.add("on"); $("tPH").classList.remove("on"); $("pLive").classList.remove("hide"); $("pPH").classList.add("hide"); };
+$("tPH").onclick = () => { $("tPH").classList.add("on"); $("tLive").classList.remove("on"); $("pPH").classList.remove("hide"); $("pLive").classList.add("hide"); };
+</script>
+<script src="ffb-wizard.js"></script>
+<script>load(); mozaStatus();</script>
+</body>
+</html>

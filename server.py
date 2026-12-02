@@ -18,6 +18,7 @@ import inputs
 import telemetry
 import recorder
 import ffb
+import moza
 import capture
 import hotkeys
 
@@ -67,6 +68,7 @@ class State:
         self.ring = recorder.Ring(300)                                   # 5 min de telemetrie pour les videos
         self.laps = recorder.LapRecorder(os.path.join(BASE, "telemetry"))
         self.ffb = ffb.FFBStore(os.path.join(BASE, "ffb_profiles.json"), steam_dirs=steam_dirs_by_game)
+        self.moza = moza.MozaBase()                                      # liaison directe base Moza (port serie)
         self.cap = None
         self.hk = None
         # dash en direct : page 1 = dash principal ("auto" = selon jeu + voiture, sinon dash choisi et bloque) + pages ajoutees
@@ -422,6 +424,11 @@ def make_handler(st):
                 f = st.frame
                 m = st.ffb.match(f.get("game"), f.get("car"), f.get("carClass", ""), st.ffb.wheel(st.devices())[0]) if f.get("connected") else None
                 return self.send(200, {"profile": m, "game": f.get("game"), "car": f.get("car")})
+            # ---- base Moza en direct (Pit House ferme)
+            if p == "/api/moza":
+                return self.send(200, st.moza.status())
+            if p == "/api/moza/read":
+                return self.send(200, st.moza.read())
             # ---- videos
             if p == "/api/capture":
                 return self.send(200, st.cap.status())
@@ -494,6 +501,8 @@ def make_handler(st):
                 f = st.frame
                 r = st.ffb.autocapture(f.get("game") or data.get("game"), st.devices(), force=True)
                 return self.send(200, {"ok": True, "profile": r, "status": st.ffb.status})
+            if p == "/api/moza/apply":
+                return self.send(200, st.moza.write(data.get("base"), data.get("eq")))
             if p == "/api/ffb/delete":
                 st.ffb.delete(data.get("id"))
                 return self.send(200, {"ok": True})
