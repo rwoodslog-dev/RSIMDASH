@@ -8,7 +8,7 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 | **Profils volant** | 1 clic par jeu et par catégorie : crée un préréglage Pit House (`.mzpreset` dans `Bureau\ffb-RSIM`, à importer) et règle le FFB du jeu (AC, ACC), sinon donne la liste des valeurs à mettre à la main |
 | **Graphismes** | Scan du PC, modes perf / équilibré / qualité / éco, aperçu, appliquer, restaurer (LMU + table `GAMES`) |
 | **Assetto Corsa** | Graphismes, CSP, NeckFX, FFB par style de conduite, touches, mods, sessions, sauvegarde |
-| **Montage** | Capture en qualité native (60 i/s minimum) avec la télémétrie de RSIM Dash, galerie, dashs RSIM incrustés, export MP4, photos |
+| **Montage** | Capture en qualité native (60 i/s minimum) avec la télémétrie de RSIM Dash, son du jeu + micro au choix, galerie. Sur une vidéo : tous les dashs, overlays, packs et éléments de l'éditeur de dash (avec aperçu), déplacés, agrandis, tournés. Export MP4 en format original ou TikTok 9:16 (recadré ou image entière sur fond flou), photos |
 
 ## Installer
 

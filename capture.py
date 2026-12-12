@@ -23,7 +23,8 @@ NOWIN = 0x08000000 if WIN else 0        # CREATE_NO_WINDOW
 DEFAULT = {"hotSnap": "CTRL+ALT+F11", "fps": 60, "vfr": False, "bitrate": 40, "pipeline": "auto", "monitor": 0, "audio": "pc", "bufferSec": 60,
            "autoBuffer": False, "hotRec": "CTRL+ALT+F9", "hotClip": "CTRL+ALT+F10", "hotBuf": "CTRL+ALT+F12",
            "fpsGame": True, "bitrateAuto": True, "hideOverlays": True, "bar": True, "barX": -1, "barY": -1,
-           "libs": "C:\\rsim-dash\\videos"}     # autres dossiers de videos lus par la galerie (separes par ;)
+           "libs": "C:\\rsim-dash\\videos",     # autres dossiers de videos lus par la galerie (separes par ;)
+           "mic": "", "micVol": 100, "gameVol": 100}   # micro en plus du son du jeu ("" = pas de micro), volumes en %
 MIN_FPS = 60                     # jamais moins de 60 i/s
 DASH_DIRS = ("C:\\rsim-dash",)   # ffmpeg.exe deja present dans RSIM Dash : pas besoin de le retelecharger
 
@@ -89,6 +90,8 @@ class Capture:
         self.probe_err = {}
         self.plock = threading.Lock()
         self.lb = Loopback(int(self.cfg.get("bufferSec", 60)) + 30)   # son du PC (jeu)
+        self.mic = Loopback(int(self.cfg.get("bufferSec", 60)) + 30, mic=True)   # ton micro (choisi dans les reglages)
+        self.mic.pref = self.cfg.get("mic") or ""
         if self.ffmpeg:   # teste les methodes de capture en arriere-plan (le 1er enregistrement demarre tout de suite)
             threading.Thread(target=self._boot, daemon=True).start()
 
@@ -171,6 +174,7 @@ class Capture:
             if k in DEFAULT:
                 self.cfg[k] = type(DEFAULT[k])(v) if not isinstance(DEFAULT[k], str) else str(v)
         self.cfg["fps"] = max(MIN_FPS, int(self.cfg.get("fps") or MIN_FPS))
+        self.mic.pref = self.cfg.get("mic") or ""
         with open(self.cfg_path, "w", encoding="utf-8") as f:
             json.dump(self.cfg, f, ensure_ascii=False, indent=1)
 
@@ -365,24 +369,43 @@ class Capture:
     def pc_audio(self):
         return WIN and self.cfg.get("audio") == "pc"
 
-    def mux_audio(self, video, wav, offset):
-        """Ajoute le son du jeu (wav) a la video. offset = secondes de son a sauter pour etre cale sur la 1re image."""
+    def use_mic(self):
+        return WIN and bool(self.cfg.get("mic"))
+
+    def mux_audio(self, video, wav, offset, tracks=None):
+        """Ajoute le son a la video : le jeu (wav) et/ou ton micro. offset = secondes de son a sauter pour etre cale sur la 1re image.
+        tracks = [(wav, offset, volume %)] : plusieurs sons melanges (jeu + micro)."""
+        tracks = [t for t in (tracks or [(wav, offset, 100)]) if t and t[0] and os.path.isfile(t[0])]
+        if not tracks:
+            return
         tmp = os.path.splitext(video)[0] + ".av.mp4"
-        a_in = (["-ss", "%.3f" % offset] if offset >= 0 else ["-itsoffset", "%.3f" % -offset]) + ["-i", wav]
-        code, err = self.run(["-y", "-loglevel", "error", "-i", video] + a_in + ["-map", "0:v", "-map", "1:a", "-c:v", "copy",
+        a_in = []
+        for w_, off_, _v in tracks:
+            a_in += (["-ss", "%.3f" % off_] if off_ >= 0 else ["-itsoffset", "%.3f" % -off_]) + ["-i", w_]
+        vols = [max(0, int(t[2] if t[2] is not None else 100)) / 100.0 for t in tracks]
+        if len(tracks) == 1 and vols[0] == 1:
+            amap = ["-map", "1:a"]
+        elif len(tracks) == 1:
+            amap = ["-filter_complex", "[1:a]volume=%.2f[am]" % vols[0], "-map", "[am]"]
+        else:
+            fc = ";".join("[%d:a]volume=%.2f[a%d]" % (i + 1, v, i) for i, v in enumerate(vols))
+            fc += ";" + "".join("[a%d]" % i for i in range(len(tracks))) + "amix=inputs=%d:duration=longest:normalize=0[am]" % len(tracks)
+            amap = ["-filter_complex", fc, "-map", "[am]"]
+        code, err = self.run(["-y", "-loglevel", "error", "-i", video] + a_in + ["-map", "0:v"] + amap + ["-c:v", "copy",
                              "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", tmp], 600)
         if code == 0 and os.path.isfile(tmp):
             os.replace(tmp, video)
         else:
-            self.error = "Son du jeu non ajouté : " + err.strip()[-200:]
+            self.error = "Son non ajouté : " + err.strip()[-200:]
             try:
                 os.remove(tmp)
             except OSError:
                 pass
-        try:
-            os.remove(wav)
-        except OSError:
-            pass
+        for w_, _o, _v in tracks:
+            try:
+                os.remove(w_)
+            except OSError:
+                pass
 
     # ------------------------------------------------------------ enregistrement
     def rec_start(self):
@@ -405,6 +428,10 @@ class Capture:
             self.rec = state
             if self.pc_audio():
                 state["wav"] = self.lb.begin_file(os.path.splitext(path)[0] + ".wav")
+            if self.use_mic():
+                state["mwav"] = self.mic.begin_file(os.path.splitext(path)[0] + ".mic.wav")
+                if not state["mwav"]:
+                    self.error = "Micro introuvable : %s" % (self.mic.err or self.cfg.get("mic"))
             self._rec_part(state)
         threading.Thread(target=self._rec_watch, args=(state,), daemon=True).start()
         self.on_event("rec_start", {})
@@ -455,6 +482,7 @@ class Capture:
         self.stop_proc(cur["proc"])
         cur.setdefault("end", end)
         wav = self.lb.end_file() if st.get("wav") else None
+        mwav = self.mic.end_file() if st.get("mwav") else None
         parts = [p for p in st["parts"] if os.path.isfile(p["file"]) and os.path.getsize(p["file"]) > 1000]
         if parts:
             lst = os.path.splitext(st["path"])[0] + ".parts.txt"
@@ -478,9 +506,14 @@ class Capture:
                     except OSError:
                         pass
                 os.remove(lst)
-                if wav:
+                if wav or mwav:
                     v0 = st["parts"][0]["st"].get("t0") or st["spawned"] + 0.5
-                    self.mux_audio(st["path"], wav[0], v0 - wav[1])
+                    tr = []
+                    if wav:
+                        tr.append((wav[0], v0 - wav[1], self.cfg.get("gameVol", 100)))
+                    if mwav:
+                        tr.append((mwav[0], v0 - mwav[1], self.cfg.get("micVol", 100)))
+                    self.mux_audio(st["path"], None, 0, tr)
                 self.finish(st["path"], st["parts"][0]["st"].get("t0") or st["spawned"], end, st["meta"], "record", tele=tele, dur=off)
                 if len(parts) > 1:
                     print("  > %d morceaux recolles (la capture s'etait coupee %d fois)" % (len(parts), len(parts) - 1))
@@ -502,6 +535,8 @@ class Capture:
             self.buf = None
             if state.get("lb"):
                 self.lb.release()
+            if state.get("mic"):
+                self.mic.release()
 
     def rec_toggle(self):
         return self.rec_stop() if self.rec else self.rec_start()
@@ -525,6 +560,9 @@ class Capture:
         if self.pc_audio():
             state["lb"] = True
             self.lb.acquire()
+        if self.use_mic():
+            state["mic"] = True
+            self.mic.acquire()
         threading.Thread(target=self.watch_segs, args=(state,), daemon=True).start()
         threading.Timer(3, self._check_alive, args=(state,)).start()
         print("  > Replay actif (%d s)" % int(self.cfg["bufferSec"]))
@@ -558,6 +596,8 @@ class Capture:
                 self.buf = None
                 if state.get("lb"):
                     self.lb.release()
+                if state.get("mic"):
+                    self.mic.release()
                 time.sleep(1)
                 if not self.rec:
                     self.buffer_start()
@@ -569,6 +609,8 @@ class Capture:
         if st:
             if st.get("lb"):
                 self.lb.release()
+            if st.get("mic"):
+                self.mic.release()
             self.stop_proc(st["proc"])
             self.on_event("buf_stop", {})
         return True
@@ -611,11 +653,19 @@ class Capture:
             self.error = "Clip : " + err.strip()[-300:]
             return False
         self.last_clip_at = now
+        tr = []
         if st.get("lb"):
             wav = os.path.join(self.tmp, "clip.wav")
             a0 = self.lb.save_window(wav, segs[0][0] - 1, now + 1)
             if a0 is not None:
-                self.mux_audio(out, wav, segs[0][0] - a0)
+                tr.append((wav, segs[0][0] - a0, self.cfg.get("gameVol", 100)))
+        if st.get("mic"):
+            mw = os.path.join(self.tmp, "clip.mic.wav")
+            m0 = self.mic.save_window(mw, segs[0][0] - 1, now + 1)
+            if m0 is not None:
+                tr.append((mw, segs[0][0] - m0, self.cfg.get("micVol", 100)))
+        if tr:
+            self.mux_audio(out, None, 0, tr)
         self.finish(out, segs[0][0], now, m, "clip")
         self.on_event("clip", {"file": os.path.basename(out)})
         return True
@@ -783,7 +833,7 @@ class Capture:
                 pass
         return True
 
-    def set_layout(self, name, layout):
+    def set_layout(self, name, layout, extra=None):
         """Overlays places sur cette video (dashs, position, taille) : gardes dans son .json."""
         p = self.safe(name)
         if not p:
@@ -795,6 +845,9 @@ class Capture:
         except Exception:
             info = {"file": os.path.basename(p), "tele": []}
         info["layout"] = layout if isinstance(layout, list) else []
+        for k, v in (extra or {}).items():          # layoutTT (dashs du format TikTok), fmt (format et cadrage choisis)
+            if k in ("layoutTT", "fmt"):
+                info[k] = v
         with open(j, "w", encoding="utf-8") as f:
             json.dump(info, f, ensure_ascii=False, separators=(",", ":"))
         return True
@@ -819,7 +872,7 @@ class Capture:
         cur = (rec["parts"][-1]["st"] if rec and rec.get("parts") else rec) or buf or {}
         return {"fpsNow": cur.get("fpsNow"), "ffmpeg": self.ffmpeg, "installing": getattr(self, "installing", None), "recording": bool(rec), "recFor": round(time.time() - rec["spawned"], 1) if rec else 0,
                 "buffering": bool(buf), "bufferSec": self.cfg["bufferSec"], "lastFile": self.last_file, "error": self.error,
-                "lastClipAt": self.last_clip_at, "cfg": self.cfg, "log": self.log[-8:],
+                "lastClipAt": self.last_clip_at, "cfg": self.cfg, "log": self.log[-8:], "mic": {"used": self.mic.used, "err": self.mic.err},
                 "pipes": [{"id": p[0], "label": p[1]} for p in PIPES if (p[2] == "test") != WIN], "probe": self.probe_cache}
 
     def small(self):
@@ -831,6 +884,10 @@ class Capture:
         if self.rec:
             self.rec_stop()
         self.buffer_stop()
+        try:
+            self.mic.release()
+        except Exception:
+            pass
 
 # ======================================================================
 # SON DU PC (WASAPI loopback) (ex loopback.py)

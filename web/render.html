@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>RSIM-TOOLS rendu des dashs</title>
-<!-- Servie sous /r/ : les scripts et images des dashs viennent de RSIM Dash par le relais de RSIM-TOOLS (meme origine :
-     les images d'overlay peuvent etre exportees). Page invisible, utilisee par Montage. -->
+<!-- Servie sous /r/ : scripts, polices et images des dashs viennent de RSIM Dash par le relais de RSIM-TOOLS
+     (meme origine : les images d'overlay peuvent etre exportees). Page invisible, utilisee par Montage. -->
 <style>html, body { margin:0; background:transparent; }</style>
 </head>
 <body>
@@ -15,31 +15,75 @@
 <script>
 "use strict";
 const CACHE = {};
+const clone = o => JSON.parse(JSON.stringify(o));
+const transp = d => { d = clone(d.dash || d); d.bg = "rgba(0,0,0,0)"; (d.pages || []).forEach(p => { if (p.bg) p.bg = "rgba(0,0,0,0)"; }); d.w = d.w || 1000; d.h = d.h || 450; return d; };
+/* donnees de demo pour les miniatures (meme chose que l'editeur de dash) */
+const SAMPLE = { connected: true, gear: 4, rpm: 7000, maxRpm: 8000, rpmPct: 87, speed: 187, throttle: 0.8, brake: 0.2, clutch: 0, fuel: 42.6, fuelCap: 100, fuelPerLap: 3.1, fuelLaps: 13.7,
+  tc: 3, abs: 2, map: 1, bb: 52.4, limiter: false, lights: true, water: 91, oil: 104, turbo: 1.42, tyreT: [62, 84, 92, 107], tyreP: [1.72, 1.74, 1.69, 1.70],
+  brakeT: [450, 460, 380, 390], tyreWear: [0.98, 0.98, 0.99, 0.99], lap: 7, pos: 4, cur: 41.233, last: 89.412, best: 88.903, delta: -0.214, sessionLeft: 2400, steer: 0.15,
+  car: "Ma voiture", game: "AC Rally", page: 0 };
+let PROFS = null;
 window.RR = {
   ok: typeof RSIMC !== "undefined" && !!RSIMC.draw,
+  SAMPLE,
   async fonts() { try { RSIMC.loadFonts && await RSIMC.loadFonts(); } catch (e) {} try { await document.fonts.ready; } catch (e) {} },
   async list() { const r = await fetch("api/dashboards", { cache: "no-store" }); return r.ok ? r.json() : []; },
-  async dash(id) {                         // dash RSIM sur fond transparent (comme les overlays en jeu)
+  async overlays() { try { const r = await fetch("api/overlays", { cache: "no-store" }); return r.ok ? r.json() : {}; } catch (e) { return {}; } },
+  catalog() { return (RSIMC.CATALOG || []).map(c => [c[0], c[1], (c[2] || []).map(it => [it[0], it[1], it[2] || {}])]); },
+  fields() { return (RSIMC.FIELDS || []).map(f => Array.isArray(f) ? f[0] : f); },
+  imgSrc(s) { try { return RSIMC.imgSrc ? RSIMC.imgSrc(s) : s; } catch (e) { return s; } },
+  async dash(id) {                                    // dash RSIM sur fond transparent (comme les overlays en jeu)
     if (CACHE[id]) return CACHE[id];
     const r = await fetch("api/dashboard?id=" + encodeURIComponent(id), { cache: "no-store" });
     if (!r.ok) throw new Error("dash introuvable : " + id);
-    let d = await r.json(); d = JSON.parse(JSON.stringify(d.dash || d));
-    d.bg = "rgba(0,0,0,0)"; (d.pages || []).forEach(p => { if (p.bg) p.bg = "rgba(0,0,0,0)"; });
-    d.w = d.w || 1000; d.h = d.h || 450;
-    return (CACHE[id] = d);
+    return (CACHE[id] = transp(await r.json()));
+  },
+  /* un element du catalogue de l'editeur -> mini-dash a lui seul (dessine comme un dash) */
+  async widget(type, extra) {
+    const w = Object.assign({ id: "e" + Math.random().toString(36).slice(2, 7), type }, clone((RSIMC.DEFAULTS || {})[type] || { w: 200, h: 80 }), clone(extra || {}));
+    w.w = w.w || 200; w.h = w.h || 80;
+    if (type === "dashref" && w.dash && RSIMC.loadDash) { try { const D = await RSIMC.loadDash(w.dash); if (D) w.h = Math.round(w.w * (D.h || 450) / (D.w || 1000)); } catch (e) {} }
+    w.x = 0; w.y = 0;
+    return { name: "", w: w.w, h: w.h, bg: "rgba(0,0,0,0)", pages: [{ widgets: [w] }], _el: true };
+  },
+  /* pack auto (dash de la voiture + delta, temps, carte...) au style de la voiture de la video */
+  async pack(car, disc) {
+    if (!window.RSIMPACK) throw new Error("packs indisponibles");
+    if (!PROFS) try { PROFS = (await (await fetch("cars.json", { cache: "no-store" })).json()).profiles || []; } catch (e) { PROFS = []; }
+    const c = String(car || "").toLowerCase();
+    const p = PROFS.find(x => c && ((x.match || []).some(m => m && c.includes(String(m).toLowerCase())) || String(x.name || "").toLowerCase() === c)) || null;
+    const th = await RSIMPACK.theme(p);
+    return transp(RSIMPACK.build(p, disc, th, { map: "3d", notes: 0 }));
   },
   canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; },
+  /* miniature (image) d'un dash ou d'un element, avec les donnees de demo */
+  thumb(d, W = 320, H = 180) {
+    const c = this.canvas(W, H), g = c.getContext("2d"), k = Math.min(W / d.w, H / d.h);
+    g.fillStyle = "#16181d"; g.fillRect(0, 0, W, H);
+    g.setTransform(k, 0, 0, k, (W - d.w * k) / 2, (H - d.h * k) / 2);
+    try { RSIMC.draw(g, clone(SAMPLE), d, 0, 1); } catch (e) {}
+    return c.toDataURL("image/png");
+  },
   /* dessine les overlays de la liste L sur le contexte c (canvas cree ici : polices des dashs disponibles)
-     L = [{dash, x, y, w, op, page}] en fractions de la video ; W/H = taille de la video ; ox/oy = decalage (export de la zone utile) */
+     L = [{dash | def, x, y, w, op, page, rot}] en fractions de l'image de sortie (W x H) ; ox/oy = decalage (export de la zone utile) */
   drawAll(c, L, frame, W, H, t, ox = 0, oy = 0) {
     for (const o of L) {
-      const d = CACHE[o.dash]; if (!d) continue;
-      const k = (o.w * W) / d.w;
-      c.save(); c.setTransform(k, 0, 0, k, o.x * W - ox, o.y * H - oy); c.globalAlpha = o.op == null ? 1 : o.op;
+      const d = o.def || CACHE[o.dash]; if (!d) continue;
+      const k = (o.w * W) / d.w, dw = o.w * W, dh = dw * d.h / d.w, cx = o.x * W - ox + dw / 2, cy = o.y * H - oy + dh / 2;
+      c.save(); c.translate(cx, cy); if (o.rot) c.rotate(o.rot * Math.PI / 180); c.translate(-dw / 2, -dh / 2); c.scale(k, k);
+      c.globalAlpha = o.op == null ? 1 : o.op;
       try { RSIMC.draw(c, frame, d, o.page || 0, t); } catch (e) {}
       c.restore();
     }
   },
+  /* rectangle occupe par un overlay tourne (pour la zone d'export) */
+  bounds(o, W, H) {
+    const d = o.def || CACHE[o.dash]; if (!d) return null;
+    const dw = o.w * W, dh = dw * d.h / d.w, cx = o.x * W + dw / 2, cy = o.y * H + dh / 2, a = (o.rot || 0) * Math.PI / 180;
+    const ex = Math.abs(dw / 2 * Math.cos(a)) + Math.abs(dh / 2 * Math.sin(a)), ey = Math.abs(dw / 2 * Math.sin(a)) + Math.abs(dh / 2 * Math.cos(a));
+    return [cx - ex, cy - ey, cx + ex, cy + ey];
+  },
+  size(o) { const d = o.def || CACHE[o.dash]; return d ? { w: d.w, h: d.h } : null; },
 };
 </script>
 </body>

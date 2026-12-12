@@ -1,7 +1,9 @@
 """RSIM-TOOLS - export d'une video avec les dashs incrustes (hors temps reel, qualite native).
 La page Montage dessine chaque image d'overlay (dashs RSIM avec les vraies valeurs du moment) et l'envoie ici en PNG ;
 ffmpeg la pose sur la video d'origine (meme resolution, meme fps, son copie) et encode en AMD AMF (repli x264).
-Seule la zone des dashs est envoyee (rectangle qui les contient tous) : beaucoup moins de donnees qu'une image entiere."""
+Seule la zone des dashs est envoyee (rectangle qui les contient tous) : beaucoup moins de donnees qu'une image entiere.
+Formats : original (meme taille que la video) ou TikTok 9:16 (1080x1920) en recadrage (choix de la zone + zoom)
+ou image entiere sur fond flou."""
 import json
 import os
 import subprocess
@@ -30,8 +32,31 @@ class Exporter:
             return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "18"], "NVENC"
         return ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"], "x264"
 
+    @staticmethod
+    def base_filter(fmt, vw, vh):
+        """Image de fond de l'export (avant les dashs) -> (filtre ffmpeg, largeur, hauteur)."""
+        mode = (fmt or {}).get("mode") or "orig"
+        if mode == "orig" or not vw or not vh:
+            return "[0:v]null[base]", vw, vh
+        ow, oh = int(fmt.get("ow") or 1080), int(fmt.get("oh") or 1920)
+        zoom = max(1.0, min(4.0, float(fmt.get("zoom") or 1)))
+        pan = max(0.0, min(1.0, float(fmt.get("pan") if fmt.get("pan") is not None else 0.5)))
+        pany = max(0.0, min(1.0, float(fmt.get("panY") if fmt.get("panY") is not None else 0.5)))
+        ev = lambda v: max(2, int(round(v / 2.0)) * 2)
+        if mode == "crop":                    # recadrage : la video remplit tout l'ecran 9:16
+            s = max(ow / float(vw), oh / float(vh)) * zoom
+            sw, sh = ev(vw * s), ev(vh * s)
+            x, y = int(round((sw - ow) * pan)), int(round((sh - oh) * pany))
+            return "[0:v]scale=%d:%d:flags=lanczos,crop=%d:%d:%d:%d,setsar=1[base]" % (sw, sh, ow, oh, x, y), ow, oh
+        # fit : video entiere au milieu, fond = meme video agrandie et floutee
+        fw = ev(min(ow * zoom, ow * 4))
+        fh = ev(vh * fw / float(vw))
+        fx, fy = (ow - fw) // 2, int(round((oh - fh) * pany))
+        return ("[0:v]split[va][vb];[va]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,gblur=sigma=28,eq=brightness=-0.08[bg];"
+                "[vb]scale=%d:%d:flags=lanczos[fg];[bg][fg]overlay=%d:%d,setsar=1[base]" % (ow, oh, ow, oh, fw, fh, fx, fy)), ow, oh
+
     def start(self, d):
-        """d = {file, fps, x, y, w, h, frames, name, layout}"""
+        """d = {file, fps, x, y, w, h, frames, name, layout, fmt: {mode: orig|crop|fit, ow, oh, pan, panY, zoom}, vw, vh}"""
         with self.lock:
             if self.job:
                 return {"ok": False, "error": "Un export est déjà en cours"}
@@ -41,21 +66,28 @@ class Exporter:
             fps = max(1.0, float(d.get("fps") or 60))
             x, y = int(d.get("x") or 0), int(d.get("y") or 0)
             base = os.path.splitext(os.path.basename(src))[0]
-            out = os.path.join(self.cap.folder, "%s_overlay_%s.mp4" % (base, time.strftime("%H%M%S")))
+            fmt = d.get("fmt") or {}
+            bf, ow, oh = self.base_filter(fmt, int(d.get("vw") or 0), int(d.get("vh") or 0))
+            tag = "tiktok" if fmt.get("mode") in ("crop", "fit") else "overlay"
+            out = os.path.join(self.cap.folder, "%s_%s_%s.mp4" % (base, tag, time.strftime("%H%M%S")))
             enc, enc_name = self.encoder()
+            if int(d.get("w") or 0) > 0:
+                fc = bf + ";[base][1:v]overlay=%d:%d:eof_action=pass:format=auto[v]" % (x, y)
+                ins = ["-f", "image2pipe", "-framerate", "%.3f" % fps, "-c:v", "png", "-i", "pipe:0"]
+            else:                                 # pas de dash : juste le recadrage
+                fc, ins = bf.replace("[base]", "[v]"), []
             cmd = [self.cap.ffmpeg, "-hide_banner", "-y", "-loglevel", "error", "-stats", "-stats_period", "0.5",
-                   "-i", src, "-f", "image2pipe", "-framerate", "%.3f" % fps, "-c:v", "png", "-i", "pipe:0",
-                   "-filter_complex", "[0:v][1:v]overlay=%d:%d:eof_action=pass:format=auto[v]" % (x, y),
+                   "-i", src] + ins + ["-filter_complex", fc,
                    "-map", "[v]", "-map", "0:a?", "-c:a", "copy"] + enc + ["-movflags", "+faststart", out]
             print("  > Export :", " ".join(cmd[1:]))
             try:
                 proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NOWIN)
             except Exception as e:
                 return {"ok": False, "error": str(e)}
-            self.job = {"id": str(int(time.time() * 1000)), "proc": proc, "out": out, "src": src, "n": 0, "frames": int(d.get("frames") or 0),
+            self.job = {"id": str(int(time.time() * 1000)), "proc": proc, "nopipe": not ins, "out": out, "src": src, "n": 0, "frames": int(d.get("frames") or 0),
                         "t0": time.time(), "err": [], "enc": enc_name, "layout": d.get("layout") or []}
             threading.Thread(target=self._read_err, args=(self.job,), daemon=True).start()
-            return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out)}
+            return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out), "ow": ow, "oh": oh}
 
     def _read_err(self, job):
         for line in iter(job["proc"].stderr.readline, b""):

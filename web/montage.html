@@ -9,13 +9,15 @@
 <style>
   :root { --bg:#0E0F12; --p:#17191E; --p2:#121318; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --a:#E10600; --g:#2FD06B; --y:#ffb020; }
   body { background:var(--bg); color:var(--t); }
-  main { max-width:1400px; }
+  main { max-width:1500px; }
   h2 { margin:0 0 10px; font-size:17px; }
   h2 small { color:var(--m); font-weight:500; }
   button { background:#1C1F25; color:var(--t); border:1px solid #2E333B; border-radius:10px; padding:8px 14px; font:600 14px "Segoe UI", sans-serif; cursor:pointer; min-height:38px; }
   button:hover { background:#242830; }
   button.red { background:var(--a); border-color:var(--a); color:#fff; }
   button.on { background:#14361f; border-color:var(--g); }
+  button.sel { background:var(--a); border-color:var(--a); color:#fff; }
+  button.sm { min-height:28px; padding:2px 9px; font-size:13px; }
   button:disabled { opacity:.45; cursor:default; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .muted { color:var(--m); font-size:13px; }
@@ -26,27 +28,48 @@
   .vc:hover { border-color:#444; } .vc.sel { border-color:var(--a); }
   .vc img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
   .vc .i { padding:7px 9px; font-size:13px; } .vc .i b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .vc .tg { position:absolute; top:6px; left:6px; display:flex; gap:4px; }
+  .vc .tg { position:absolute; top:6px; left:6px; display:flex; gap:4px; flex-wrap:wrap; }
   .vc .tg span { font-size:11px; background:rgba(0,0,0,.75); padding:2px 7px; border-radius:8px; }
-  .ed { display:grid; grid-template-columns:minmax(0, 1fr) 330px; gap:12px; }
-  @media (max-width:1050px) { .ed { grid-template-columns:1fr; } }
-  .vw { position:relative; background:#000; border-radius:10px; overflow:hidden; }
-  .vw video { width:100%; display:block; }
-  .vw canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .ed { display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:12px; }
+  @media (max-width:1100px) { .ed { grid-template-columns:1fr; } }
+  .stw { background:#050506; border-radius:10px; display:flex; justify-content:center; align-items:center; padding:8px; min-height:200px; }
+  #st { display:block; max-width:100%; max-height:72vh; background:#000; touch-action:none; cursor:default; }
+  .ctl { display:flex; align-items:center; gap:10px; margin-top:8px; }
+  .ctl input[type=range] { flex:1; }
   .side .card { padding:12px; }
   .ov { background:var(--p2); border:1px solid var(--b); border-radius:10px; padding:8px; margin-bottom:6px; font-size:13px; }
   .ov.sel { border-color:var(--a); }
   .ov .h { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .ov .h b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; flex:1; }
   .ov label { display:flex; align-items:center; gap:6px; margin-top:5px; color:var(--m); }
   .ov input[type=range] { flex:1; }
-  select, input[type=text], input[type=number] { background:#121318; color:var(--t); border:1px solid #2E333B; border-radius:8px; padding:7px 9px; font:inherit; }
-  .live { font:600 13px Consolas, monospace; color:var(--m); margin-top:6px; }
+  .ov .props { margin-top:6px; border-top:1px solid var(--b); padding-top:6px; display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; }
+  .ov .props label { flex-direction:column; align-items:stretch; gap:2px; margin:0; font-size:12px; }
+  .ov .props input, .ov .props select { padding:4px 6px; font-size:12px; }
+  select, input[type=text], input[type=number], input[type=search] { background:#121318; color:var(--t); border:1px solid #2E333B; border-radius:8px; padding:7px 9px; font:inherit; }
+  .live { font:600 12px Consolas, monospace; color:var(--m); margin-top:6px; }
   .cfg { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 14px; margin-top:10px; }
   .cfg label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--m); }
   .cfg label.ck { flex-direction:row; align-items:center; }
+  .fmt { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+  .tt { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px 12px; margin-bottom:8px; }
+  .tt label { display:flex; flex-direction:column; font-size:12px; color:var(--m); }
+  [hidden] { display:none !important; }
   progress { width:100%; height:12px; }
   pre { white-space:pre-wrap; font-size:12px; background:#0b0c0f; padding:10px; border-radius:8px; max-height:260px; overflow:auto; }
   #rr { position:absolute; width:1px; height:1px; left:-10px; top:-10px; border:0; visibility:hidden; }
+  /* catalogue */
+  .cat { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; z-index:50; padding:3vh 3vw; }
+  .cat.on { display:flex; }
+  .cat .in { background:var(--p); border:1px solid var(--b); border-radius:14px; flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .cat .hd { display:flex; gap:8px; align-items:center; padding:12px; border-bottom:1px solid var(--b); }
+  .cat .tabs { display:flex; gap:6px; padding:10px 12px; flex-wrap:wrap; border-bottom:1px solid var(--b); }
+  .cat .tabs button { min-height:32px; padding:4px 11px; font-size:13px; }
+  .cat .items { flex:1; overflow:auto; padding:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px; align-content:start; }
+  .cat .it { background:var(--p2); border:1px solid var(--b); border-radius:10px; overflow:hidden; cursor:pointer; font-size:13px; }
+  .cat .it:hover { border-color:var(--a); }
+  .cat .it img { width:100%; aspect-ratio:16/9; object-fit:contain; display:block; background:#16181d; }
+  .cat .it div { padding:6px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 </style>
 </head>
 <body>
@@ -72,7 +95,10 @@
         <label>Débit manuel (Mb/s) <input type="number" id="cBr" min="20" max="200"></label>
         <label>Écran <select id="cMon"><option value="0">Écran 1</option><option value="1">Écran 2</option><option value="2">Écran 3</option></select></label>
         <label>Méthode <select id="cPipe"></select></label>
-        <label>Son <select id="cAudio"><option value="pc">Son du PC (jeu)</option><option value="">Aucun</option></select></label>
+        <label class="ck"><input type="checkbox" id="cGame"> Son du jeu (son du PC)</label>
+        <label>Volume du jeu <input type="range" id="cGameVol" min="0" max="200" step="5"></label>
+        <label>Micro <select id="cMic"><option value="">Aucun micro</option></select></label>
+        <label>Volume du micro <input type="range" id="cMicVol" min="0" max="300" step="5"></label>
         <label>Replay : secondes gardées <input type="number" id="cBuf" min="10" max="600"></label>
         <label class="ck"><input type="checkbox" id="cAutoBuf"> Replay actif au démarrage</label>
         <label class="ck"><input type="checkbox" id="cHide"> Cacher l'overlay FFB des vidéos</label>
@@ -103,7 +129,25 @@
     <h2 id="edT">Vidéo</h2>
     <div class="ed">
       <div>
-        <div class="vw" id="vw"><video id="vid" controls playsinline preload="auto"></video><canvas id="cv"></canvas></div>
+        <div class="fmt">
+          <span class="muted">Format :</span>
+          <button data-fm="orig">Original</button>
+          <button data-fm="crop">TikTok 9:16 · recadré</button>
+          <button data-fm="fit">TikTok 9:16 · image entière + fond flou</button>
+        </div>
+        <div class="tt" id="ttBox" hidden>
+          <label>Cadrage horizontal <input type="range" id="tPan" min="0" max="1" step="0.005"></label>
+          <label>Cadrage vertical <input type="range" id="tPanY" min="0" max="1" step="0.005"></label>
+          <label>Zoom <input type="range" id="tZoom" min="1" max="3" step="0.01"></label>
+        </div>
+        <div class="stw" id="stw"><canvas id="st"></canvas></div>
+        <video id="vid" playsinline preload="auto" hidden></video>
+        <div class="ctl">
+          <button id="pp" class="sm">▶</button>
+          <input type="range" id="seek" min="0" max="1000" value="0">
+          <span id="tm" class="muted">0:00</span>
+          <button id="mute" class="sm">🔊</button>
+        </div>
         <div class="live" id="live"></div>
         <div class="row" style="margin-top:8px">
           <label class="muted" style="display:flex;align-items:center;gap:8px;flex:1">Calage télémétrie
@@ -113,13 +157,11 @@
       </div>
       <div class="side">
         <div class="card">
-          <h2>Dashs sur la vidéo</h2>
-          <div class="row"><select id="dSel" style="flex:1"><option value="">Chargement des dashs…</option></select><button id="dAdd">＋</button></div>
-          <div class="muted" style="margin:6px 0">Glisse un dash sur l'image pour le placer, molette pour la taille.</div>
+          <h2>Sur la vidéo</h2>
+          <div class="row"><button id="addB" class="red" style="flex:1">＋ Ajouter un dash, un overlay ou un élément</button></div>
+          <div class="muted" style="margin:6px 0">Sur l'image : glisse pour déplacer, molette pour la taille, poignée ⟳ pour tourner (Maj = par 15°). Suppr pour enlever.</div>
           <div id="ovs"></div>
-          <div class="row" style="margin-top:6px">
-            <button id="lSave">Garder sur cette vidéo</button>
-          </div>
+          <div class="row" style="margin-top:6px"><button id="lSave">Garder sur cette vidéo</button></div>
           <div class="row" style="margin-top:6px">
             <select id="mSel" style="flex:1"><option value="">Modèles…</option></select>
             <button id="mLoad" title="Appliquer le modèle">↧</button><button id="mNew" title="Enregistrer comme modèle">＋</button><button id="mDel" title="Supprimer le modèle">🗑</button>
@@ -130,13 +172,20 @@
           <div class="row"><button id="bExp" class="red">🎬 Exporter la vidéo</button><button id="bPh">📷 Photo de l'image</button></div>
           <div id="expBox" hidden style="margin-top:8px"><progress id="expP" max="1" value="0"></progress>
             <div class="row" style="margin-top:6px"><span id="expT" class="muted" style="flex:1"></span><button id="expX">Annuler</button></div></div>
-          <div class="muted" id="expInfo" style="margin-top:6px">Même résolution et mêmes images/seconde que la vidéo, son d'origine, encodage AMD.</div>
+          <div class="muted" id="expInfo" style="margin-top:6px"></div>
           <div class="row" style="margin-top:8px"><button id="vDel">Supprimer la vidéo</button></div>
         </div>
       </div>
     </div>
   </div>
 </main>
+
+<!-- catalogue -->
+<div class="cat" id="cat"><div class="in">
+  <div class="hd"><b style="flex:1">Ajouter sur la vidéo</b><input type="search" id="cQ" placeholder="Chercher…" style="width:260px"><button id="cX">Fermer</button></div>
+  <div class="tabs" id="cTabs"></div>
+  <div class="items" id="cItems"></div>
+</div></div>
 <iframe id="rr" src="r/render.html" title="rendu"></iframe>
 <script>
 "use strict";
@@ -145,9 +194,13 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 const note = m => RSIMAPI.note(m);
 const api = async (u, body) => { const r = await fetch(u, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.json(); };
 const fmtT = s => s == null ? "–" : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0")}`;
-let ST = null, VIDS = [], cur = null, info = null, L = [], selO = -1, RR = null, rrDoc = null, octx = null, ocv = null, DASHES = [];
+const fmtS = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const clone = o => JSON.parse(JSON.stringify(o));
+let ST = null, VIDS = [], cur = null, info = null, RR = null, ocv = null, octx = null;
+let FMT = { mode: "orig", pan: 0.5, panY: 0.5, zoom: 1 }, LAY = { orig: [], tt: [] }, selO = -1;
+const L = () => FMT.mode === "orig" ? LAY.orig : LAY.tt;
 
-/* ---------------- capture ---------------- */
+/* ====================== capture ====================== */
 async function capPoll() {
   try { ST = await api("api/capture"); } catch (e) { return; }
   const k = ST.link || {};
@@ -156,13 +209,14 @@ async function capPoll() {
   $("bClip").disabled = !ST.buffering;
   $("capSt").textContent = (ST.fpsNow ? Math.round(ST.fpsNow) + " i/s · " : "") + (ST.error || "");
   $("bFF").hidden = !!ST.ffmpeg;
-  const P = [];
+  const P = [], c = ST.cfg || {};
   P.push(ST.ffmpeg ? `<span class="pill ok">ffmpeg OK</span>` : ST.installing ? `<span class="pill warn">ffmpeg ${ST.installing.pct || 0} %</span>` : `<span class="pill bad">ffmpeg absent</span>`);
   P.push(k.connected ? `<span class="pill ok">Télémétrie : ${esc(k.meta && k.meta.game)} ${esc(k.meta && k.meta.car)}</span>`
     : k.online ? (k.versionOk === false ? `<span class="pill bad">RSIM Dash à mettre à jour (route télémétrie vidéo)</span>` : `<span class="pill warn">RSIM Dash ouvert · pas de jeu</span>`)
     : `<span class="pill warn">RSIM Dash fermé : vidéo sans télémétrie</span>`);
-  const c = ST.cfg || {};
   P.push(`<span class="pill">${c.fps >= 60 ? c.fps : 60} i/s${c.fpsGame ? " (ou FPS du jeu)" : ""} · ${c.bitrateAuto ? "débit auto" : c.bitrate + " Mb/s"}</span>`);
+  P.push(`<span class="pill">${c.audio === "pc" ? "🔊 jeu" : "jeu muet"}${c.mic ? " + 🎙 " + esc(c.mic) : ""}</span>`);
+  if (ST.mic && ST.mic.err && c.mic) P.push(`<span class="pill bad">Micro : ${esc(ST.mic.err)}</span>`);
   if ((ST.hkFailed || []).length) P.push(`<span class="pill bad">Raccourci déjà pris : ${esc(ST.hkFailed.join(", "))}</span>`);
   $("pills").innerHTML = P.join("");
   const was = capPoll.rec; capPoll.rec = ST.recording;
@@ -178,23 +232,25 @@ function fillCfg() {
   const c = ST.cfg || {};
   $("cFps").value = String(Math.max(60, c.fps || 60)); $("cFpsGame").checked = !!c.fpsGame; $("cBrAuto").checked = !!c.bitrateAuto; $("cBr").value = c.bitrate;
   $("cMon").value = String(c.monitor || 0); $("cBuf").value = c.bufferSec; $("cAutoBuf").checked = !!c.autoBuffer; $("cHide").checked = c.hideOverlays !== false;
+  $("cGame").checked = c.audio === "pc"; $("cGameVol").value = c.gameVol ?? 100; $("cMicVol").value = c.micVol ?? 100;
   $("cHRec").value = c.hotRec || ""; $("cHClip").value = c.hotClip || ""; $("cHSnap").value = c.hotSnap || ""; $("cHBuf").value = c.hotBuf || ""; $("cLibs").value = c.libs || "";
   $("cPipe").innerHTML = `<option value="auto">Automatique (meilleure trouvée)</option>` + (ST.pipes || []).map(p => `<option value="${p.id}" ${(ST.probe || []).includes(p.id) ? "" : "disabled"}>${esc(p.label)}</option>`).join("");
   $("cPipe").value = c.pipeline || "auto";
-  api("api/capture/audio").then(l => { $("cAudio").innerHTML = `<option value="pc">Son du PC (jeu)</option><option value="">Aucun</option>` + (l || []).map(n => `<option>${esc(n)}</option>`).join(""); $("cAudio").value = c.audio || ""; }).catch(() => {});
+  api("api/capture/mics").then(l => { const L0 = l || []; if (c.mic && !L0.includes(c.mic)) L0.unshift(c.mic);
+    $("cMic").innerHTML = `<option value="">Aucun micro</option>` + L0.map(n => `<option>${esc(n)}</option>`).join(""); $("cMic").value = c.mic || ""; }).catch(() => {});
 }
 $("bSave").onclick = async () => {
   ST = Object.assign(ST, await api("api/capture/config", { fps: +$("cFps").value, fpsGame: $("cFpsGame").checked, bitrateAuto: $("cBrAuto").checked, bitrate: +$("cBr").value || 40,
-    monitor: +$("cMon").value, pipeline: $("cPipe").value, audio: $("cAudio").value, bufferSec: +$("cBuf").value || 60, autoBuffer: $("cAutoBuf").checked,
-    hideOverlays: $("cHide").checked, hotRec: $("cHRec").value.trim(), hotClip: $("cHClip").value.trim(), hotSnap: $("cHSnap").value.trim(), hotBuf: $("cHBuf").value.trim(),
-    libs: $("cLibs").value.trim() }));
+    monitor: +$("cMon").value, pipeline: $("cPipe").value, audio: $("cGame").checked ? "pc" : "", gameVol: +$("cGameVol").value, mic: $("cMic").value, micVol: +$("cMicVol").value,
+    bufferSec: +$("cBuf").value || 60, autoBuffer: $("cAutoBuf").checked, hideOverlays: $("cHide").checked,
+    hotRec: $("cHRec").value.trim(), hotClip: $("cHClip").value.trim(), hotSnap: $("cHSnap").value.trim(), hotBuf: $("cHBuf").value.trim(), libs: $("cLibs").value.trim() }));
   note("Réglages enregistrés"); capPoll(); gallery();
 };
 $("bDiag").onclick = async () => { $("diag").hidden = false; $("diag").textContent = "Test des méthodes de capture (≈10 s)…"; $("diag").textContent = JSON.stringify(await api("api/capture/diag"), null, 1); };
 $("bFF").onclick = () => api("api/capture/install", {}).then(() => note("Téléchargement de ffmpeg…"));
 $("bOpen").onclick = () => api("api/open", {});
 
-/* ---------------- galerie ---------------- */
+/* ====================== galerie ====================== */
 async function gallery() {
   try { VIDS = await api("api/videos"); } catch (e) { return; }
   $("galN").textContent = "· " + VIDS.length + " vidéo(s)";
@@ -205,34 +261,60 @@ async function gallery() {
   $("gal").querySelectorAll(".vc").forEach(el => el.onclick = () => openVid(VIDS[+el.dataset.i]));
 }
 
-/* ---------------- editeur ---------------- */
-const vid = $("vid"), cv = $("cv"), cx = cv.getContext("2d");
+/* ====================== rendu (page cachee servie par RSIM Dash) ====================== */
 async function rrReady() {
   if (RR) return RR;
   const f = $("rr");
   for (let i = 0; i < 100 && !(f.contentWindow && f.contentWindow.RR); i++) await new Promise(r => setTimeout(r, 100));
   const R = f.contentWindow && f.contentWindow.RR;
   if (!R || !R.ok) throw new Error("Dashs indisponibles : lance RSIM Dash (les dashs viennent de lui)");
-  await R.fonts(); RR = R; rrDoc = f.contentDocument; return RR;
+  await R.fonts(); RR = R; return RR;
 }
-async function loadDashes() {
-  try {
-    const R = await rrReady(); DASHES = await R.list();
-    $("dSel").innerHTML = `<option value="">Choisir un dash…</option>` + DASHES.map(d => `<option value="${esc(d.id)}">${esc(d.name || d.id)}</option>`).join("");
-  } catch (e) { $("dSel").innerHTML = `<option value="">${esc(e.message)}</option>`; }
-}
+async function ensureDefs(list) { for (const o of list) if (o.dash && !o.def) { try { await RR.dash(o.dash); } catch (e) {} } }
+
+/* ====================== editeur ====================== */
+const vid = $("vid"), stc = $("st"), sx = stc.getContext("2d");
 async function openVid(v) {
   cur = v; info = await api("api/video?f=" + encodeURIComponent(v.file)).catch(() => ({})) || {};
-  info.tele = info.tele || []; L = JSON.parse(JSON.stringify(info.layout || [])); selO = -1;
+  info.tele = info.tele || [];
+  LAY = { orig: clone(info.layout || []), tt: clone(info.layoutTT || []) };
+  FMT = Object.assign({ mode: "orig", pan: 0.5, panY: 0.5, zoom: 1 }, info.fmt || {}); selO = -1;
   $("edCard").hidden = false; $("edT").textContent = (v.car || v.game || v.file) + (v.track ? " · " + v.track : "");
   $("off").value = info.offset || 0; $("offV").textContent = (+info.offset || 0).toFixed(2) + " s";
-  $("vDel").hidden = !!v.lib; vid.src = "media/" + encodeURIComponent(v.file);
-  $("expInfo").textContent = info.tele.length ? `Télémétrie : ${info.tele.length} points. Même résolution et images/seconde que la vidéo, son d'origine.`
+  $("vDel").hidden = !!v.lib; vid.src = "media/" + encodeURIComponent(v.file); vid.muted = false;
+  $("expInfo").textContent = info.tele.length ? `Télémétrie : ${info.tele.length} points (chrono, rapport, volant, vitesse, TC, ABS, pédales). Son d'origine, encodage AMD.`
     : "Pas de télémétrie sur cette vidéo : les dashs afficheront des valeurs vides.";
-  gallery(); try { await rrReady(); for (const o of L) await RR.dash(o.dash).catch(() => {}); } catch (e) { note(e.message); }
+  fmtUI(); gallery();
+  try { await rrReady(); await ensureDefs(LAY.orig); await ensureDefs(LAY.tt); } catch (e) { note(e.message); }
   drawOvs(); $("edCard").scrollIntoView({ behavior: "smooth" });
 }
-/* telemetrie a l'instant t (interpolee : les dashs suivent l'image, meme a 60 i/s et plus) */
+/* ---- format de sortie ---- */
+function outSize() {
+  if (FMT.mode === "orig") return [vid.videoWidth || 1920, vid.videoHeight || 1080];
+  return [1080, 1920];
+}
+function fmtUI() {
+  document.querySelectorAll("[data-fm]").forEach(b => b.classList.toggle("sel", b.dataset.fm === FMT.mode));
+  $("ttBox").hidden = FMT.mode === "orig";
+  $("tPan").value = FMT.pan; $("tPanY").value = FMT.panY; $("tZoom").value = FMT.zoom;
+  $("tPan").parentNode.style.opacity = FMT.mode === "crop" ? 1 : 0.35;
+}
+document.querySelectorAll("[data-fm]").forEach(b => b.onclick = () => { FMT.mode = b.dataset.fm; selO = -1; fmtUI(); drawOvs(); });
+["tPan", "tPanY", "tZoom"].forEach(id => $(id).oninput = () => { FMT[{ tPan: "pan", tPanY: "panY", tZoom: "zoom" }[id]] = +$(id).value; });
+/* image de fond (video recadree / sur fond flou) : meme calcul que l'export ffmpeg */
+function drawBase(g, OW, OH) {
+  const vw = vid.videoWidth, vh = vid.videoHeight; if (!vw) return;
+  if (FMT.mode === "orig") { g.drawImage(vid, 0, 0, OW, OH); return; }
+  if (FMT.mode === "crop") {
+    const s = Math.max(OW / vw, OH / vh) * FMT.zoom, sw = vw * s, sh = vh * s, x = (sw - OW) * FMT.pan, y = (sh - OH) * FMT.panY;
+    g.drawImage(vid, x / s, y / s, OW / s, OH / s, 0, 0, OW, OH); return;
+  }
+  const s = Math.max(OW / vw, OH / vh), cw = vw * s, ch = vh * s;
+  g.save(); g.filter = `blur(${Math.round(28 * OW / 1080)}px) brightness(0.92)`; g.drawImage(vid, (OW - cw) / 2, (OH - ch) / 2, cw, ch); g.restore();
+  const fw = Math.min(OW * FMT.zoom, OW * 4), fh = vh * fw / vw;
+  g.drawImage(vid, (OW - fw) / 2, (OH - fh) * FMT.panY, fw, fh);
+}
+/* ---- telemetrie a l'instant t (interpolee : les dashs suivent l'image) ---- */
 const LERP = ["speed", "steer", "throttle", "brake", "clutch", "rpm", "cur"];
 function teleAt(t) {
   const T = info && info.tele; if (!T || !T.length) return null;
@@ -244,106 +326,225 @@ function teleAt(t) {
   if (tb - ta < 0.5) for (const n of LERP) if (typeof fa[n] === "number" && typeof fb[n] === "number") out[n] = fa[n] + (fb[n] - fa[n]) * k;
   return out;
 }
-function frameAt(t) {
-  const f = teleAt(t);
-  return Object.assign({ connected: true, game: info.game || "", car: info.car || "", track: info.track || "" }, f || {});
-}
-function ensureOcv(w, h) {
-  if (!rrDoc) return null;
-  if (!ocv || ocv.width !== w || ocv.height !== h) { ocv = RR.canvas(w, h); octx = ocv.getContext("2d"); }
-  return octx;
-}
+const frameAt = t => Object.assign({ connected: true, game: info.game || "", car: info.car || "", track: info.track || "" }, teleAt(t) || {});
+/* ---- scene ---- */
+let VW = 0, VH = 0;
 function draw() {
   requestAnimationFrame(draw);
-  if (!cur || $("edCard").hidden) return;
-  const r = vid.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
-  if (!W || !H) return;
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-  cx.clearRect(0, 0, W, H);
+  if (!cur || $("edCard").hidden || !vid.videoWidth) return;
+  const [OW, OH] = outSize(), box = $("stw").getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const maxW = box.width - 16, maxH = Math.min(innerHeight * 0.72, 900), k = Math.min(maxW / OW, maxH / OH);
+  const cw = Math.max(50, Math.round(OW * k)), ch = Math.max(50, Math.round(OH * k));
+  stc.style.width = cw + "px"; stc.style.height = ch + "px";
+  const W = Math.round(cw * dpr), H = Math.round(ch * dpr); VW = W; VH = H;
+  if (stc.width !== W || stc.height !== H) { stc.width = W; stc.height = H; }
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.clearRect(0, 0, W, H); drawBase(sx, W, H);
   const t = vid.currentTime || 0, fr = frameAt(t);
-  if (RR && ensureOcv(W, H)) { octx.clearRect(0, 0, W, H); RR.drawAll(octx, L, fr, W, H, t); cx.drawImage(ocv, 0, 0); }
-  L.forEach((o, i) => { const d = RR && RR.dash && dashSize(o); if (!d) return;
-    cx.strokeStyle = i === selO ? "#E10600" : "rgba(255,255,255,.25)"; cx.lineWidth = i === selO ? 2 : 1; cx.setLineDash([6, 5]);
-    cx.strokeRect(o.x * W, o.y * H, o.w * W, o.w * W * d.h / d.w); cx.setLineDash([]); });
+  if (RR) {
+    if (!ocv || ocv.width !== W || ocv.height !== H) { ocv = RR.canvas(W, H); octx = ocv.getContext("2d"); }
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, W, H); RR.drawAll(octx, L(), fr, W, H, t); sx.drawImage(ocv, 0, 0);
+    L().forEach((o, i) => { const s = RR.size(o); if (!s) return;
+      const dw = o.w * W, dh = dw * s.h / s.w, cx = o.x * W + dw / 2, cy = o.y * H + dh / 2;
+      sx.save(); sx.translate(cx, cy); sx.rotate((o.rot || 0) * Math.PI / 180);
+      sx.strokeStyle = i === selO ? "#E10600" : "rgba(255,255,255,.28)"; sx.lineWidth = (i === selO ? 2 : 1) * dpr; sx.setLineDash([6 * dpr, 5 * dpr]);
+      sx.strokeRect(-dw / 2, -dh / 2, dw, dh); sx.setLineDash([]);
+      if (i === selO) { const hy = -dh / 2 - 26 * dpr; sx.beginPath(); sx.moveTo(0, -dh / 2); sx.lineTo(0, hy); sx.stroke();
+        sx.fillStyle = "#E10600"; sx.beginPath(); sx.arc(0, hy, 9 * dpr, 0, Math.PI * 2); sx.fill(); sx.fillStyle = "#fff"; sx.font = `${12 * dpr}px sans-serif`; sx.textAlign = "center"; sx.textBaseline = "middle"; sx.fillText("⟳", 0, hy + dpr); }
+      sx.restore(); });
+  }
+  if (!seekDrag) $("seek").value = vid.duration ? Math.round(t / vid.duration * 1000) : 0;
+  $("tm").textContent = fmtS(t) + " / " + fmtS(vid.duration || 0); $("pp").textContent = vid.paused ? "▶" : "⏸";
   const v = teleAt(t);
   $("live").textContent = v ? `chrono ${fmtT(v.cur)} · rapport ${v.gear == null ? "-" : v.gear < 0 ? "R" : v.gear === 0 ? "N" : v.gear} · ${Math.round(v.speed || 0)} km/h · volant ${(v.steer || 0).toFixed(2)} · accél ${Math.round((v.throttle || 0) * 100)} % · frein ${Math.round((v.brake || 0) * 100)} % · embr ${Math.round((v.clutch || 0) * 100)} % · TC ${v.tc ?? "-"}${v.tcActive ? "●" : ""} · ABS ${v.abs ?? "-"}${v.absActive ? "●" : ""}` : "pas de télémétrie à cet instant";
 }
-let DS = {};
-function dashSize(o) { if (DS[o.dash]) return DS[o.dash]; return null; }
-async function addDash(id) {
-  if (!id) return; const R = await rrReady(); const d = await R.dash(id); DS[id] = { w: d.w, h: d.h };
-  L.push({ dash: id, name: (DASHES.find(x => x.id === id) || {}).name || id, x: 0.05, y: 0.62, w: 0.3, op: 1, page: 0 }); selO = L.length - 1; drawOvs();
+/* ---- lecture ---- */
+let seekDrag = false;
+$("pp").onclick = () => vid.paused ? vid.play() : vid.pause();
+$("mute").onclick = () => { vid.muted = !vid.muted; $("mute").textContent = vid.muted ? "🔇" : "🔊"; };
+$("seek").oninput = () => { seekDrag = true; if (vid.duration) vid.currentTime = $("seek").value / 1000 * vid.duration; };
+$("seek").onchange = () => { seekDrag = false; };
+addEventListener("keydown", e => { if (!cur || $("edCard").hidden || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); $("pp").click(); }
+  if (e.code === "ArrowRight") vid.currentTime += e.shiftKey ? 5 : 1 / (+info.fps || 60);
+  if (e.code === "ArrowLeft") vid.currentTime -= e.shiftKey ? 5 : 1 / (+info.fps || 60);
+  if ((e.code === "Delete" || e.code === "Backspace") && selO >= 0) { L().splice(selO, 1); selO = -1; drawOvs(); } });
+/* ---- souris : deplacer, taille, rotation ---- */
+function local(o, px, py) {          // point de l'ecran -> repere de l'overlay (tourne)
+  const s = RR.size(o); if (!s) return null;
+  const dw = o.w * VW, dh = dw * s.h / s.w, cx = o.x * VW + dw / 2, cy = o.y * VH + dh / 2, a = -(o.rot || 0) * Math.PI / 180;
+  const dx = px - cx, dy = py - cy;
+  return { x: dx * Math.cos(a) - dy * Math.sin(a), y: dx * Math.sin(a) + dy * Math.cos(a), dw, dh, cx, cy };
 }
-$("dAdd").onclick = () => addDash($("dSel").value).catch(e => note(e.message));
-function drawOvs() {
-  L.forEach(o => { if (!DS[o.dash] && RR) RR.dash(o.dash).then(d => { DS[o.dash] = { w: d.w, h: d.h }; }).catch(() => {}); });
-  $("ovs").innerHTML = L.map((o, i) => `<div class="ov ${i === selO ? "sel" : ""}" data-i="${i}"><div class="h"><b>${esc(o.name || o.dash)}</b><button data-del="${i}" style="min-height:28px;padding:2px 9px">✕</button></div>
-    <label>Taille <input type="range" min="0.05" max="1" step="0.01" value="${o.w}" data-k="w" data-i="${i}"></label>
-    <label>Opacité <input type="range" min="0.1" max="1" step="0.05" value="${o.op}" data-k="op" data-i="${i}"></label>
-    <label>Page <input type="number" min="0" max="20" value="${o.page || 0}" data-k="page" data-i="${i}" style="width:70px"></label></div>`).join("") || `<div class="muted">Aucun dash ajouté.</div>`;
-  $("ovs").querySelectorAll("input").forEach(el => el.oninput = () => { L[+el.dataset.i][el.dataset.k] = +el.value; });
-  $("ovs").querySelectorAll("[data-del]").forEach(el => el.onclick = e => { e.stopPropagation(); L.splice(+el.dataset.del, 1); selO = -1; drawOvs(); });
-  $("ovs").querySelectorAll(".ov").forEach(el => el.onclick = () => { selO = +el.dataset.i; drawOvs(); });
-}
-/* placer a la souris : glisser = deplacer, molette = taille (le clic hors dash laisse les controles de la video) */
-function hitOv(e) {
-  const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
-  for (let i = L.length - 1; i >= 0; i--) { const o = L[i], d = DS[o.dash]; if (!d) continue;
-    const h = o.w * r.width * d.h / d.w / r.height; if (fx >= o.x && fx <= o.x + o.w && fy >= o.y && fy <= o.y + h) return { i, fx, fy }; }
-  return null;
-}
-$("vw").addEventListener("pointerdown", e => {
-  const h = hitOv(e); if (!h) return; e.preventDefault(); e.stopPropagation(); selO = h.i; drawOvs();
-  const o = L[h.i], dx = h.fx - o.x, dy = h.fy - o.y, r = cv.getBoundingClientRect();
-  const mv = ev => { o.x = Math.max(-0.2, Math.min(1, (ev.clientX - r.left) / r.width - dx)); o.y = Math.max(-0.2, Math.min(1, (ev.clientY - r.top) / r.height - dy)); };
+function stagePt(e) { const r = stc.getBoundingClientRect(); return [(e.clientX - r.left) * VW / r.width, (e.clientY - r.top) * VH / r.height]; }
+stc.addEventListener("pointerdown", e => {
+  if (!RR) return; const [px, py] = stagePt(e), dpr = devicePixelRatio || 1, list = L();
+  if (selO >= 0 && list[selO]) { const p = local(list[selO], px, py);           // poignee de rotation
+    if (p && Math.hypot(p.x, p.y - (-p.dh / 2 - 26 * dpr)) < 14 * dpr) { const o = list[selO];
+      const mv = ev => { const [qx, qy] = stagePt(ev); let a = Math.atan2(qy - p.cy, qx - p.cx) * 180 / Math.PI + 90; if (ev.shiftKey) a = Math.round(a / 15) * 15;
+        o.rot = Math.round(((a + 540) % 360) - 180); syncRot(); };
+      const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); drawOvs(); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); e.preventDefault(); return; } }
+  let hit = -1;
+  for (let i = list.length - 1; i >= 0; i--) { const p = local(list[i], px, py); if (p && Math.abs(p.x) <= p.dw / 2 && Math.abs(p.y) <= p.dh / 2) { hit = i; break; } }
+  if (hit < 0) { if (selO !== -1) { selO = -1; drawOvs(); } else $("pp").click(); return; }
+  e.preventDefault(); selO = hit; drawOvs();
+  const o = list[hit], x0 = o.x, y0 = o.y;
+  const mv = ev => { const [qx, qy] = stagePt(ev); o.x = Math.max(-0.5, Math.min(1.2, x0 + (qx - px) / VW)); o.y = Math.max(-0.5, Math.min(1.2, y0 + (qy - py) / VH)); };
   const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
   addEventListener("pointermove", mv); addEventListener("pointerup", up);
-}, true);
-$("vw").addEventListener("wheel", e => { const h = hitOv(e); if (!h) return; e.preventDefault(); const o = L[h.i];
-  o.w = Math.max(0.05, Math.min(1, o.w * (e.deltaY < 0 ? 1.06 : 0.94))); drawOvs(); }, { passive: false });
+});
+stc.addEventListener("wheel", e => { if (!RR) return; const [px, py] = stagePt(e), list = L();
+  for (let i = list.length - 1; i >= 0; i--) { const o = list[i], p = local(o, px, py);
+    if (p && Math.abs(p.x) <= p.dw / 2 && Math.abs(p.y) <= p.dh / 2) { e.preventDefault(); const c0x = o.x + o.w / 2, s = RR.size(o), h0 = o.w * VW * s.h / s.w / VH, c0y = o.y + h0 / 2;
+      o.w = Math.max(0.02, Math.min(3, o.w * (e.deltaY < 0 ? 1.06 : 0.94))); const h1 = o.w * VW * s.h / s.w / VH; o.x = c0x - o.w / 2; o.y = c0y - h1 / 2; selO = i; drawOvs(); return; } } }, { passive: false });
+function syncRot() { const el = document.querySelector(`.ov.sel input[data-k="rot"]`); if (el && L()[selO]) { el.value = L()[selO].rot || 0; el.nextElementSibling.textContent = (L()[selO].rot || 0) + "°"; } }
+
+/* ---- liste des overlays poses ---- */
+const SKIPP = ["id", "type", "x", "y", "w", "h", "rules", "showIf", "zones", "dash", "family", "rot"];
+function propsHTML(i, w) {
+  return Object.keys(w).filter(k => !SKIPP.includes(k) && w[k] !== null && typeof w[k] !== "object").map(k => {
+    const v = w[k];
+    if (typeof v === "boolean") return `<label>${esc(k)}<input type="checkbox" data-p="${k}" data-i="${i}" ${v ? "checked" : ""}></label>`;
+    if (typeof v === "number") return `<label>${esc(k)}<input type="number" step="any" data-p="${k}" data-i="${i}" value="${v}"></label>`;
+    if (k === "field") return `<label>${esc(k)}<input type="text" list="fieldsDL" data-p="${k}" data-i="${i}" value="${esc(v)}"></label>`;
+    const col = /^#[0-9a-f]{6}$/i.test(v);
+    return `<label>${esc(k)}<span style="display:flex;gap:4px">${col ? `<input type="color" data-p="${k}" data-i="${i}" value="${v}" style="width:34px;padding:0">` : ""}<input type="text" data-p="${k}" data-i="${i}" value="${esc(v)}" style="flex:1;min-width:0"></span></label>`;
+  }).join("");
+}
+function drawOvs() {
+  const list = L();
+  $("ovs").innerHTML = list.map((o, i) => { const w = o.def && o.def._el ? o.def.pages[0].widgets[0] : null;
+    return `<div class="ov ${i === selO ? "sel" : ""}" data-i="${i}"><div class="h"><b data-s="${i}">${esc(o.name || o.dash || "Élément")}</b>
+      <button class="sm" data-up="${i}" title="Devant">▲</button><button class="sm" data-dn="${i}" title="Derrière">▼</button><button class="sm" data-cp="${i}" title="Dupliquer">⧉</button><button class="sm" data-del="${i}">✕</button></div>
+      ${i === selO ? `<label>Taille <input type="range" min="0.02" max="1.5" step="0.005" value="${o.w}" data-k="w" data-i="${i}"></label>
+      <label>Rotation <input type="range" min="-180" max="180" step="1" value="${o.rot || 0}" data-k="rot" data-i="${i}"><b>${o.rot || 0}°</b></label>
+      <label>Opacité <input type="range" min="0.05" max="1" step="0.05" value="${o.op ?? 1}" data-k="op" data-i="${i}"></label>
+      ${o.def && o.def._el ? "" : `<label>Page <input type="number" min="0" max="20" value="${o.page || 0}" data-k="page" data-i="${i}" style="width:70px"></label>`}
+      ${w ? `<div class="props">${propsHTML(i, w)}</div>` : ""}` : ""}</div>`; }).join("") || `<div class="muted">Rien pour l'instant : ajoute un dash, un overlay ou un élément.</div>`;
+  $("ovs").querySelectorAll("input[data-k]").forEach(el => el.oninput = () => { const o = L()[+el.dataset.i], k = el.dataset.k; o[k] = +el.value;
+    if (k === "rot") el.nextElementSibling.textContent = o.rot + "°"; });
+  $("ovs").querySelectorAll("input[data-p]").forEach(el => el.oninput = () => { const w = L()[+el.dataset.i].def.pages[0].widgets[0], k = el.dataset.p;
+    w[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value;
+    const sib = el.parentNode.querySelector(`input[data-p="${k}"]:not([type="${el.type}"])`); if (sib && sib.type !== "checkbox") sib.value = w[k]; });
+  const mv = (i, d) => { const l = L(), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; selO = j; drawOvs(); };
+  $("ovs").querySelectorAll("[data-s]").forEach(el => el.onclick = () => { selO = +el.dataset.s === selO ? -1 : +el.dataset.s; drawOvs(); });
+  $("ovs").querySelectorAll("[data-up]").forEach(el => el.onclick = () => mv(+el.dataset.up, 1));
+  $("ovs").querySelectorAll("[data-dn]").forEach(el => el.onclick = () => mv(+el.dataset.dn, -1));
+  $("ovs").querySelectorAll("[data-cp]").forEach(el => el.onclick = () => { const o = clone(L()[+el.dataset.cp]); o.x += 0.03; o.y += 0.03; L().push(o); selO = L().length - 1; drawOvs(); });
+  $("ovs").querySelectorAll("[data-del]").forEach(el => el.onclick = () => { L().splice(+el.dataset.del, 1); selO = -1; drawOvs(); });
+}
+function addItem(o) {
+  const [OW, OH] = outSize(), s = RR.size(o) || { w: 1000, h: 450 };
+  const full = o.full; delete o.full;
+  if (full) { o.w = 1; o.x = 0; o.y = FMT.mode === "orig" ? 0 : 0.35; }
+  if (o.w == null) o.w = Math.min(0.9, Math.max(0.06, s.w / (FMT.mode === "orig" ? 1920 : 1080) * 0.6));
+  if (o.x == null) { o.x = (1 - o.w) / 2; o.y = 0.5 - (o.w * OW * s.h / s.w / OH) / 2; }
+  o = Object.assign({ op: 1, page: 0, rot: 0 }, o);
+  L().push(o); selO = L().length - 1; drawOvs(); closeCat(); note("« " + (o.name || "élément") + " » ajouté : place-le sur l'image");
+}
+
+/* ====================== catalogue : dashs, overlays, packs, elements ====================== */
+let TABS = [], TAB = 0, THUMBS = {};
+async function openCat() {
+  try { await rrReady(); } catch (e) { return note(e.message); }
+  $("cat").classList.add("on"); $("cItems").innerHTML = `<div class="muted">Chargement…</div>`;
+  const [dl, ov] = await Promise.all([RR.list().catch(() => []), RR.overlays()]);
+  const meta = {}; (ov.dashes || []).forEach(d => meta[d.id] = d);
+  const kind = d => { const c = (meta[d.id] || {}).cat || ""; return /^pack/.test(d.id) ? "pack" : /^ovl_/.test(d.id) || /overlay/i.test(c) ? "ovl" : /^(bb|bbg)_/.test(d.id) || /button box/i.test(c) ? "box" : "dash"; };
+  const dItem = d => ({ key: "d:" + d.id, name: d.name || d.id, sub: (meta[d.id] || {}).cat || "", make: async () => { await RR.dash(d.id); return { dash: d.id, name: d.name || d.id }; }, def: () => RR.dash(d.id) });
+  const named = (ov.list || []).filter(o => o.dash).map(o => ({ key: "o:" + o.id, name: "★ " + o.name, sub: "Overlay en jeu", make: async () => { await RR.dash(o.dash); return { dash: o.dash, name: o.name }; }, def: () => RR.dash(o.dash) }));
+  const car = (info && info.car) || "";
+  const packs = ["rally", "circuit"].map(disc => ({ key: "p:" + disc + ":" + car, name: "Pack auto · " + (disc === "rally" ? "rallye" : "circuit"), sub: car || "voiture inconnue", full: true,
+    make: async () => ({ def: await RR.pack(car, disc), name: "Pack " + (disc === "rally" ? "rallye" : "circuit") }), def: () => RR.pack(car, disc) }));
+  TABS = [
+    ["Dashs", dl.filter(d => kind(d) === "dash").map(dItem)],
+    ["Overlays", named.concat(dl.filter(d => kind(d) === "ovl").map(dItem))],
+    ["Packs", packs.concat(dl.filter(d => kind(d) === "pack").map(d => Object.assign(dItem(d), { full: true })))],
+    ["Button box", dl.filter(d => kind(d) === "box").map(dItem)],
+  ];
+  RR.catalog().forEach(([n, ic, items]) => TABS.push([ic + " " + n, items.map((it, j) => ({ key: "e:" + n + ":" + j, name: it[0], sub: it[1],
+    img: it[1] === "image" && it[2] && it[2].src ? ((s0 => /^(data:|blob:|https?:|\/)/.test(s0) ? s0 : "r/" + s0)(RR.imgSrc(it[2].src))) : null,
+    make: async () => ({ def: Object.assign(await RR.widget(it[1], it[2]), { name: it[0] }), name: it[0] }), def: () => RR.widget(it[1], it[2]) }))]));
+  catTabs(); catItems();
+}
+function catTabs() {
+  $("cTabs").innerHTML = TABS.map((t, i) => `<button class="${i === TAB ? "sel" : ""}" data-t="${i}">${esc(t[0])} <small>${t[1].length}</small></button>`).join("");
+  $("cTabs").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { TAB = +b.dataset.t; catTabs(); catItems(); });
+}
+function catItems() {
+  const q = $("cQ").value.trim().toLowerCase();
+  const items = q ? TABS.flatMap(t => t[1]).filter(x => (x.name + " " + x.sub).toLowerCase().includes(q)) : (TABS[TAB] || [])[1] || [];
+  $("cItems").innerHTML = items.slice(0, 400).map((x, i) => `<div class="it" data-i="${i}"><img data-k="${esc(x.key)}" src="${x.img ? esc(x.img) : THUMBS[x.key] || ""}" alt=""><div title="${esc(x.name)}">${esc(x.name)}<br><span class="muted">${esc(x.sub || "")}</span></div></div>`).join("")
+    || `<div class="muted">Rien ici.</div>`;
+  $("cItems").querySelectorAll(".it").forEach(el => el.onclick = async () => { const x = items[+el.dataset.i];
+    try { const o = await x.make(); if (x.full) o.full = true; addItem(o); } catch (e) { note("Impossible : " + e.message); } });
+  /* miniatures (dessinees avec des valeurs de demo) */
+  const todo = items.slice(0, 400).filter(x => !x.img && !THUMBS[x.key]), gen = catItems.gen = (catItems.gen || 0) + 1;
+  (async () => { for (const x of todo) { if (gen !== catItems.gen || !$("cat").classList.contains("on")) return;
+    try { const d = await x.def(); THUMBS[x.key] = RR.thumb(d); const im = $("cItems").querySelector(`img[data-k="${CSS.escape(x.key)}"]`); if (im) im.src = THUMBS[x.key]; } catch (e) {}
+    await new Promise(r => setTimeout(r, 0)); } })();
+}
+function closeCat() { $("cat").classList.remove("on"); }
+$("addB").onclick = openCat; $("cX").onclick = closeCat;
+$("cat").addEventListener("pointerdown", e => { if (e.target.id === "cat") closeCat(); });
+$("cQ").oninput = () => { clearTimeout(catItems.t); catItems.t = setTimeout(catItems, 200); };
+
+/* ====================== sauvegarde, modeles ====================== */
 $("off").oninput = () => { $("offV").textContent = (+$("off").value).toFixed(2) + " s"; };
 $("offSave").onclick = () => api("api/video/offset", { f: cur.file, offset: +$("off").value }).then(() => note("Calage gardé"));
-$("lSave").onclick = () => api("api/video/layout", { f: cur.file, layout: L }).then(r => note(r.ok ? "Dashs gardés sur cette vidéo" : "Échec"));
+$("lSave").onclick = () => api("api/video/layout", { f: cur.file, layout: LAY.orig, layoutTT: LAY.tt, fmt: FMT }).then(r => note(r.ok ? "Gardé sur cette vidéo (format, cadrage, dashs)" : "Échec"));
 async function models() { const l = await api("api/layouts").catch(() => []); $("mSel").innerHTML = `<option value="">Modèles…</option>` + l.map(m => `<option>${esc(m.name)}</option>`).join(""); models.l = l; }
-$("mNew").onclick = async () => { const n = prompt("Nom du modèle (ex. Rallye, GT3 circuit)"); if (!n) return; await api("api/layouts", { name: n, layout: L }); models(); note("Modèle enregistré"); };
-$("mLoad").onclick = async () => { const m = (models.l || []).find(x => x.name === $("mSel").value); if (!m) return; L = JSON.parse(JSON.stringify(m.layout)); for (const o of L) { try { const d = await RR.dash(o.dash); DS[o.dash] = { w: d.w, h: d.h }; } catch (e) {} } drawOvs(); };
+$("mNew").onclick = async () => { const n = prompt("Nom du modèle (ex. Rallye TikTok, GT3 circuit)"); if (!n) return; await api("api/layouts", { name: n, layout: { fmt: FMT, items: L() } }); models(); note("Modèle enregistré"); };
+$("mLoad").onclick = async () => { const m = (models.l || []).find(x => x.name === $("mSel").value); if (!m) return;
+  const lay = Array.isArray(m.layout) ? { items: m.layout } : m.layout; if (lay.fmt) { FMT = Object.assign({}, FMT, lay.fmt); fmtUI(); }
+  if (FMT.mode === "orig") LAY.orig = clone(lay.items || []); else LAY.tt = clone(lay.items || []);
+  await ensureDefs(L()); selO = -1; drawOvs(); };
 $("mDel").onclick = async () => { if (!$("mSel").value || !confirm("Supprimer ce modèle ?")) return; await api("api/layouts", { name: $("mSel").value, delete: true }); models(); };
 $("vDel").onclick = async () => { if (!cur || !confirm("Supprimer cette vidéo (et sa télémétrie) ?")) return; await api("api/video/delete", { f: cur.file }); cur = null; $("edCard").hidden = true; vid.removeAttribute("src"); gallery(); };
 
-/* ---------------- photo de l'image en cours ---------------- */
+/* ====================== photo de l'image en cours ====================== */
 $("bPh").onclick = async () => {
   if (!vid.videoWidth) return note("Vidéo pas encore chargée");
-  const W = vid.videoWidth, H = vid.videoHeight, c = RR.canvas(W, H), g = c.getContext("2d"), t = vid.currentTime;
-  g.drawImage(vid, 0, 0, W, H); RR.drawAll(g, L, frameAt(t), W, H, t);
-  const r = await api("api/photo/upload", { name: (cur.car || "photo") + "_" + Math.round(t * 10), data: c.toDataURL("image/png"), meta: { game: info.game, car: info.car, track: info.track, from: cur.file, t } });
+  if (!RR) try { await rrReady(); } catch (e) {}
+  const [OW, OH] = outSize(), c = RR ? RR.canvas(OW, OH) : document.createElement("canvas"), t = vid.currentTime;
+  c.width = OW; c.height = OH; const g = c.getContext("2d");
+  drawBase(g, OW, OH); if (RR) RR.drawAll(g, L(), frameAt(t), OW, OH, t);
+  const r = await api("api/photo/upload", { name: (cur.car || "photo") + (FMT.mode === "orig" ? "" : "_tiktok") + "_" + Math.round(t * 10), data: c.toDataURL("image/png"),
+    meta: { game: info.game, car: info.car, track: info.track, from: cur.file, t } });
   note(r.ok ? "Photo enregistrée (dossier photos)" : "Photo impossible");
 };
 
-/* ---------------- export hors temps reel ---------------- */
+/* ====================== export hors temps reel ====================== */
 let EXP = null;
 $("bExp").onclick = async () => {
   if (EXP) return; if (!vid.videoWidth || !vid.duration) return note("Vidéo pas encore chargée");
-  if (!L.length) return note("Ajoute au moins un dash");
-  const W = vid.videoWidth, H = vid.videoHeight, fps = Math.max(1, +info.fps || 60), N = Math.floor(vid.duration * fps);
-  let x0 = W, y0 = H, x1 = 0, y1 = 0;                       // zone qui contient tous les dashs
-  for (const o of L) { const d = DS[o.dash]; if (!d) continue; const w = o.w * W, h = w * d.h / d.w;
-    x0 = Math.min(x0, o.x * W); y0 = Math.min(y0, o.y * H); x1 = Math.max(x1, o.x * W + w); y1 = Math.max(y1, o.y * H + h); }
-  x0 = Math.max(0, Math.floor(x0 / 2) * 2); y0 = Math.max(0, Math.floor(y0 / 2) * 2); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
-  const bw = Math.max(2, Math.ceil((x1 - x0) / 2) * 2), bh = Math.max(2, Math.ceil((y1 - y0) / 2) * 2);
-  const st = await api("api/export/start", { file: cur.file, fps, x: x0, y: y0, w: bw, h: bh, frames: N, layout: L });
+  if (!RR && L().length) return note("Dashs indisponibles : lance RSIM Dash");
+  vid.pause();
+  const [OW, OH] = outSize(), fps = Math.max(1, +info.fps || 60), N = Math.floor(vid.duration * fps), list = L();
+  let x0 = OW, y0 = OH, x1 = 0, y1 = 0;                  // zone qui contient tous les dashs (tournes compris)
+  for (const o of list) { const b = RR.bounds(o, OW, OH); if (!b) continue; x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+  x0 = Math.max(0, Math.floor(x0 / 2) * 2); y0 = Math.max(0, Math.floor(y0 / 2) * 2); x1 = Math.min(OW, Math.ceil(x1)); y1 = Math.min(OH, Math.ceil(y1));
+  const has = list.length > 0 && x1 > x0 && y1 > y0;
+  if (!has) { x0 = 0; y0 = 0; }
+  const bw = has ? Math.max(2, Math.ceil((x1 - x0) / 2) * 2) : 0, bh = has ? Math.max(2, Math.ceil((y1 - y0) / 2) * 2) : 0;
+  const st = await api("api/export/start", { file: cur.file, fps, x: x0, y: y0, w: bw, h: bh, frames: N, layout: list, vw: vid.videoWidth, vh: vid.videoHeight,
+    fmt: FMT.mode === "orig" ? { mode: "orig" } : { mode: FMT.mode, ow: OW, oh: OH, pan: FMT.pan, panY: FMT.panY, zoom: FMT.zoom } });
   if (!st.ok) return note(st.error || "Export impossible");
   EXP = { id: st.id, stop: false }; $("expBox").hidden = false; $("bExp").disabled = true;
-  const c = RR.canvas(bw, bh), g = c.getContext("2d"), t0 = performance.now();
+  const t0 = performance.now();
   try {
-    for (let i = 0; i < N && !EXP.stop; i++) {
-      const t = i / fps; g.clearRect(0, 0, bw, bh); RR.drawAll(g, L, frameAt(t), W, H, t, x0, y0);
-      const blob = await new Promise(r => c.toBlob(r, "image/png"));
-      const r = await (await fetch("api/export/frame?id=" + st.id, { method: "POST", body: blob })).json();
-      if (!r.ok) throw new Error(r.error);
-      if (i % 15 === 0) { const el = (performance.now() - t0) / 1000, rate = (i + 1) / el;
-        $("expP").value = i / N; $("expT").textContent = `${i}/${N} images · ${rate.toFixed(0)} i/s · reste ≈ ${Math.round((N - i) / rate)} s · ${st.enc}`; }
+    if (has) {
+      const c = RR.canvas(bw, bh), g = c.getContext("2d");
+      for (let i = 0; i < N && !EXP.stop; i++) {
+        const t = i / fps; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); RR.drawAll(g, list, frameAt(t), OW, OH, t, x0, y0);
+        const blob = await new Promise(r => c.toBlob(r, "image/png"));
+        const r = await (await fetch("api/export/frame?id=" + st.id, { method: "POST", body: blob })).json();
+        if (!r.ok) throw new Error(r.error);
+        if (i % 15 === 0) { const el = (performance.now() - t0) / 1000, rate = (i + 1) / el;
+          $("expP").value = i / N; $("expT").textContent = `${i}/${N} images · ${rate.toFixed(0)} i/s · reste ≈ ${Math.round((N - i) / rate)} s · ${st.enc} · ${OW}×${OH}`; }
+      }
     }
-    $("expT").textContent = "Encodage de la fin…";
+    $("expT").textContent = has ? "Encodage de la fin…" : `Recadrage et encodage ${OW}×${OH}…`;
     const e = await api("api/export/end", { id: st.id, cancel: EXP.stop });
     note(e.cancel ? "Export annulé" : e.ok ? `Export terminé : ${e.file} (${e.sec} s)` : e.error);
     if (e.ok && !e.cancel) gallery();
@@ -352,7 +553,10 @@ $("bExp").onclick = async () => {
 };
 $("expX").onclick = () => { if (EXP) EXP.stop = true; };
 
-capPoll(); setInterval(capPoll, 1500); gallery(); loadDashes(); models(); requestAnimationFrame(draw);
+/* champs de donnees pour les elements (liste de l'editeur de dash) */
+rrReady().then(R => { try { const F = (R.fields && R.fields()) || []; const dl = document.createElement("datalist"); dl.id = "fieldsDL";
+  dl.innerHTML = F.map(f => `<option value="${esc(f)}">`).join(""); document.body.appendChild(dl); } catch (e) {} }).catch(() => {});
+capPoll(); setInterval(capPoll, 1500); gallery(); models(); requestAnimationFrame(draw);
 </script>
 </body>
 </html>

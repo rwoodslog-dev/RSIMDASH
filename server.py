@@ -453,6 +453,8 @@ def make_handler(st):
                     return self.send(200, dict(st.cap.status(), link=st.link.status(), hkFailed=st.hk.failed))
                 if p == "/api/capture/audio":
                     return self.send(200, st.cap.audio_devices())
+                if p == "/api/capture/mics":                 # micros de Windows (son en plus du jeu)
+                    return self.send(200, capture.list_mics())
                 if p == "/api/capture/diag":
                     return self.send(200, st.cap.diag())
                 if p == "/api/capture/probe":
@@ -538,7 +540,7 @@ def make_handler(st):
                 if p == "/api/video/offset":
                     return self.send(200, {"ok": st.cap.set_offset(data.get("f"), data.get("offset", 0))})
                 if p == "/api/video/layout":
-                    return self.send(200, {"ok": st.cap.set_layout(data.get("f"), data.get("layout"))})
+                    return self.send(200, {"ok": st.cap.set_layout(data.get("f"), data.get("layout"), {k: data[k] for k in ("layoutTT", "fmt") if k in data})})
                 if p == "/api/photo/upload":
                     return self.send(200, {"ok": True, "file": st.cap.photo_save(data.get("name"), data.get("data"), data.get("meta"))})
                 if p == "/api/photo/delete":
