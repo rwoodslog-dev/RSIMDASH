@@ -14,6 +14,8 @@ rsim_sauvegardes/
 # --- tes donnees (restent sur le PC) ---
 videos/
 photos/
+projets/
+musiques/
 ffb_presets.json
 ffb_state.json
 rigs_profiles.json

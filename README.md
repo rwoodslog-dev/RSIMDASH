@@ -8,6 +8,7 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 | **Profils volant** | 1 clic par jeu et par catégorie : crée un préréglage Pit House (`.mzpreset` dans `Bureau\ffb-RSIM`, à importer) et règle le FFB du jeu (AC, ACC), sinon donne la liste des valeurs à mettre à la main |
 | **Graphismes** | Scan du PC, modes perf / équilibré / qualité / éco, aperçu, appliquer, restaurer (LMU + table `GAMES`) |
 | **Assetto Corsa** | Graphismes, CSP, NeckFX, FFB par style de conduite, touches, mods, sessions, sauvegarde |
+| **Studio (timeline)** | Vrai montage : plusieurs vidéos à la suite, coupe à la tête de lecture, raccourcir par les bords, changer l'ordre, dupliquer, volume et son coupé par clip, cadrage/zoom par clip, 20 transitions (fondus, volets, glisses, cercle, zoom…), musiques et sons importés (volume, fondus), dashs/overlays/éléments sur une durée choisie, annuler/rétablir, projets enregistrés, export MP4 original ou TikTok 9:16 |
 | **Montage** | Capture en qualité native (60 i/s minimum) avec la télémétrie de RSIM Dash, son du jeu + micro au choix, galerie. Sur une vidéo : tous les dashs, overlays, packs et éléments de l'éditeur de dash (avec aperçu), déplacés, agrandis, tournés. Export MP4 en format original ou TikTok 9:16 (recadré ou image entière sur fond flou), photos |
 
 ## Installer
@@ -48,5 +49,5 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 | `pithouse.py`, `rigs.py` | Préréglages Pit House (`.mzpreset`), profils volant |
 | `optimize.py`, `devices.py` | Réglages graphiques, scan du PC et des jeux |
 | `acsuite.py`, `inputs.py`, `telemetry.py` | Espace AC, touches clavier, jeu en cours ou non |
-| `capture.py`, `telelink.py`, `exporter.py` | Capture vidéo, télémétrie de RSIM Dash, export avec dashs |
-| `web/` | Pages : `index`, `ffb`, `volant`, `graphisme`, `ac`, `montage`, `render` |
+| `capture.py`, `telelink.py`, `exporter.py`, `studio.py` | Capture vidéo, télémétrie de RSIM Dash, export avec dashs, projets du Studio et musiques |
+| `web/` | Pages : `index`, `ffb`, `volant`, `graphisme`, `ac`, `montage`, `studio`, `render` |

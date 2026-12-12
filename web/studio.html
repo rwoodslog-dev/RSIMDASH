@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSIM-TOOLS · Studio</title>
+<script src="api.js"></script>
+<style>
+  :root { --bg:#0E0F12; --p:#17191E; --p2:#121318; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --a:#E10600; --g:#2FD06B; --y:#ffb020; --vc:#2b5cab; --oc:#7a3bb5; --mc:#1f8a5a; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--t); font-family:"Segoe UI", Roboto, Arial, sans-serif; font-size:14px; }
+  body { display:flex; flex-direction:column; overflow:hidden; }
+  button { background:#1C1F25; color:var(--t); border:1px solid #2E333B; border-radius:8px; padding:6px 11px; font:600 13px inherit; cursor:pointer; min-height:32px; }
+  button:hover { background:#242830; } button.red { background:var(--a); border-color:var(--a); color:#fff; } button.sel { background:var(--a); border-color:var(--a); color:#fff; }
+  button:disabled { opacity:.4; cursor:default; }
+  select, input[type=text], input[type=number], input[type=search] { background:#121318; color:var(--t); border:1px solid #2E333B; border-radius:7px; padding:5px 7px; font:inherit; }
+  .muted { color:var(--m); font-size:12px; }
+  .top { display:flex; gap:8px; align-items:center; padding:8px 10px; background:var(--p2); border-bottom:1px solid var(--b); flex-wrap:wrap; }
+  .top b.t { font-size:16px; margin-right:6px; }
+  .mid { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 330px; min-height:0; }
+  .pv { display:flex; flex-direction:column; min-height:0; padding:8px; }
+  .stw { flex:1; display:flex; align-items:center; justify-content:center; background:#050506; border-radius:10px; min-height:0; overflow:hidden; }
+  #st { display:block; background:#000; touch-action:none; }
+  .tr { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .tr .tc { font:600 13px Consolas, monospace; min-width:150px; }
+  .ins { border-left:1px solid var(--b); padding:10px; overflow:auto; background:var(--p); }
+  .ins h3 { margin:0 0 8px; font-size:15px; }
+  .ins label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:var(--m); margin-bottom:7px; }
+  .ins label.r { flex-direction:row; align-items:center; gap:8px; }
+  .ins label.r input[type=range] { flex:1; }
+  .ins .g2 { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; }
+  .ins .props { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; border-top:1px solid var(--b); padding-top:6px; margin-top:6px; }
+  .ins .props label { margin:0; }
+  .ins .props input { padding:3px 5px; font-size:12px; min-width:0; }
+  .tl { height:280px; display:flex; flex-direction:column; border-top:1px solid var(--b); background:var(--p2); }
+  .tlb { display:flex; gap:6px; align-items:center; padding:6px 10px; border-bottom:1px solid var(--b); flex-wrap:wrap; }
+  .tlw { flex:1; display:flex; min-height:0; }
+  .heads { width:92px; flex:none; border-right:1px solid var(--b); }
+  .heads div { height:var(--h); display:flex; align-items:center; padding-left:10px; font-size:12px; font-weight:700; color:var(--m); border-bottom:1px solid #1d2026; }
+  .heads .rh { height:26px; }
+  .sc { flex:1; overflow:auto; position:relative; }
+  .lanes { position:relative; }
+  .ruler { height:26px; position:relative; border-bottom:1px solid var(--b); cursor:pointer; background:#101114; }
+  .ruler span { position:absolute; top:4px; font-size:10px; color:var(--m); transform:translateX(3px); white-space:nowrap; }
+  .ruler i { position:absolute; bottom:0; width:1px; background:#3a3f48; }
+  .lane { position:relative; border-bottom:1px solid #1d2026; }
+  .blk { position:absolute; top:4px; border-radius:7px; overflow:hidden; cursor:grab; border:2px solid transparent; font-size:11px; color:#fff; white-space:nowrap; user-select:none; }
+  .blk.sel { border-color:#fff; box-shadow:0 0 0 1px var(--a); }
+  .blk .n { position:absolute; left:6px; top:3px; right:6px; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 2px #000; font-weight:700; }
+  .blk .e { position:absolute; top:0; bottom:0; width:8px; cursor:ew-resize; background:rgba(255,255,255,.12); }
+  .blk .e.l { left:0; } .blk .e.r { right:0; }
+  .blk.v { background:var(--vc); background-size:auto 100%; background-repeat:repeat-x; }
+  .blk.o { background:var(--oc); } .blk.m { background:var(--mc); }
+  .blk .tx { position:absolute; left:0; top:0; bottom:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 6px, rgba(255,255,255,.08) 6px 12px); }
+  .blk .wv { position:absolute; left:0; right:0; bottom:2px; height:45%; opacity:.6; }
+  .ph { position:absolute; top:0; bottom:0; width:2px; background:var(--a); pointer-events:none; z-index:5; }
+  .ph::before { content:""; position:absolute; top:0; left:-6px; border:7px solid transparent; border-top-color:var(--a); }
+  .dlg { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; z-index:50; padding:4vh 4vw; }
+  .dlg.on { display:flex; }
+  .dlg .in { background:var(--p); border:1px solid var(--b); border-radius:14px; flex:1; display:flex; flex-direction:column; overflow:hidden; }
+  .dlg .hd { display:flex; gap:8px; align-items:center; padding:12px; border-bottom:1px solid var(--b); }
+  .dlg .tabs { display:flex; gap:6px; padding:8px 12px; flex-wrap:wrap; border-bottom:1px solid var(--b); }
+  .dlg .tabs button { min-height:28px; padding:3px 10px; font-size:12px; }
+  .dlg .items { flex:1; overflow:auto; padding:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; align-content:start; }
+  .it { background:var(--p2); border:1px solid var(--b); border-radius:10px; overflow:hidden; cursor:pointer; font-size:12px; }
+  .it:hover { border-color:var(--a); }
+  .it img { width:100%; aspect-ratio:16/9; object-fit:contain; display:block; background:#16181d; }
+  .it div { padding:6px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .note { position:fixed; left:50%; bottom:300px; transform:translateX(-50%); z-index:60; background:#111; border:1px solid #333; padding:8px 14px; border-radius:10px; font-weight:700; }
+  #exp { display:flex; align-items:center; gap:8px; } #exp progress { width:160px; }
+  #rr { position:absolute; width:1px; height:1px; left:-10px; top:-10px; border:0; visibility:hidden; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div class="top">
+  <b class="t">Studio</b>
+  <select id="pSel" title="Projets"></select>
+  <button id="pNew">＋ Nouveau</button>
+  <input type="text" id="pName" placeholder="Nom du projet" style="width:200px">
+  <button id="pSave">💾 Enregistrer</button>
+  <button id="pDel" title="Supprimer le projet">🗑</button>
+  <span class="muted" style="margin-left:10px">Format</span>
+  <select id="fMode"><option value="orig">Original 16:9</option><option value="crop">TikTok 9:16 · recadré</option><option value="fit">TikTok 9:16 · fond flou</option></select>
+  <select id="fFps"><option>30</option><option selected>60</option><option>120</option></select><span class="muted">i/s</span>
+  <span id="saved" class="muted"></span>
+  <span style="flex:1"></span>
+  <div id="exp"><button id="bExp" class="red">🎬 Exporter</button><progress id="expP" max="1" value="0" hidden></progress><span id="expT" class="muted"></span><button id="expX" hidden>Annuler</button></div>
+</div>
+<div class="mid">
+  <div class="pv">
+    <div class="stw" id="stw"><canvas id="st"></canvas></div>
+    <div class="tr">
+      <button id="bStart" title="Début">⏮</button><button id="pp" class="red" style="min-width:44px">▶</button><button id="bEnd" title="Fin">⏭</button>
+      <span class="tc" id="tc">0:00.00 / 0:00.00</span>
+      <span class="muted" id="hint">Espace : lecture · S : couper · Ctrl+D : dupliquer · Suppr : enlever · Ctrl+Z : annuler · ←/→ : image par image</span>
+    </div>
+  </div>
+  <div class="ins" id="ins"></div>
+</div>
+<div class="tl" style="--h:52px">
+  <div class="tlb">
+    <button id="aVid" class="red">＋ Vidéo</button>
+    <button id="aMus">＋ Musique / son</button>
+    <button id="aOv">＋ Dash, overlay, élément</button>
+    <span style="width:12px"></span>
+    <button id="tCut" title="Couper à la tête de lecture (S)">✂ Couper</button>
+    <button id="tDup" title="Dupliquer (Ctrl+D)">⧉ Dupliquer</button>
+    <button id="tDel" title="Supprimer (Suppr)">🗑 Supprimer</button>
+    <button id="tUndo" title="Annuler (Ctrl+Z)">↶</button><button id="tRedo" title="Rétablir (Ctrl+Y)">↷</button>
+    <span style="flex:1"></span>
+    <span class="muted">Zoom</span><button id="zOut">−</button><button id="zIn">＋</button><button id="zFit">Tout voir</button>
+  </div>
+  <div class="tlw">
+    <div class="heads"><div class="rh"></div><div>🎬 Vidéo</div><div id="hOv">🧩 Dashs</div><div id="hMu">🎵 Musique</div></div>
+    <div class="sc" id="sc"><div class="lanes" id="lanes">
+      <div class="ruler" id="ruler"></div>
+      <div class="lane" id="lV"></div>
+      <div class="lane" id="lO"></div>
+      <div class="lane" id="lM"></div>
+      <div class="ph" id="ph"></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- fenetres d'ajout -->
+<div class="dlg" id="dlg"><div class="in">
+  <div class="hd"><b id="dT" style="flex:1"></b><input type="search" id="dQ" placeholder="Chercher…" style="width:240px"><span id="dX2"></span><button id="dX">Fermer</button></div>
+  <div class="tabs" id="dTabs"></div>
+  <div class="items" id="dItems"></div>
+</div></div>
+<input type="file" id="mFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus" multiple hidden>
+<video id="v0" playsinline preload="auto" hidden></video><video id="v1" playsinline preload="auto" hidden></video>
+<iframe id="rr" src="r/render.html" title="rendu"></iframe>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const api = async (u, body) => { const r = await fetch(u, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.json(); };
+const note = (m, ms = 2600) => { const b = document.createElement("div"); b.className = "note"; b.textContent = m; document.body.appendChild(b); setTimeout(() => b.remove(), ms); };
+const fT = s => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`; };
+const TRANS = [["none", "Coupe franche"], ["fade", "Fondu"], ["dissolve", "Fondu dissous"], ["fadeblack", "Fondu au noir"], ["fadewhite", "Fondu au blanc"], ["wipeleft", "Volet ←"],
+  ["wiperight", "Volet →"], ["wipeup", "Volet ↑"], ["wipedown", "Volet ↓"], ["slideleft", "Glisse ←"], ["slideright", "Glisse →"], ["slideup", "Glisse ↑"], ["slidedown", "Glisse ↓"],
+  ["circleopen", "Cercle ouvrant"], ["circleclose", "Cercle fermant"], ["radial", "Radial"], ["pixelize", "Pixels"], ["smoothleft", "Doux ←"], ["smoothright", "Doux →"], ["zoomin", "Zoom"], ["hblur", "Flou"]];
+
+/* ====================== projet ====================== */
+let P = null, SEL = null, T = 0, PLAY = false, P0 = 0, C0 = 0, Z = 60, HIST = [], FUT = [], DIRTY = false, RR = null;
+const INFO = {};             // telemetrie + taille de chaque video source
+function blank() { return { id: "p" + Date.now(), name: "Nouveau montage", fmt: { mode: "orig", fps: 60, ow: 1920, oh: 1080 }, clips: [], music: [], ovs: [] }; }
+function outSize() { return P.fmt.mode === "orig" ? [P.fmt.ow || 1920, P.fmt.oh || 1080] : [1080, 1920]; }
+/* position des clips sur la timeline (une transition fait chevaucher le clip avec le precedent) : meme calcul que l'export */
+function lay() {
+  const out = []; let t = 0;
+  P.clips.forEach((c, i) => { const len = Math.max(0.05, c.out - c.in); let d = 0;
+    if (i > 0 && c.trans && c.trans.type && c.trans.type !== "none") d = Math.min(+c.trans.dur || 0.5, out[i - 1].len * 0.9, len * 0.9);
+    if (d < 0.05) d = 0;
+    const s = i === 0 ? 0 : t - d; out.push({ c, i, s, e: s + len, len, d }); t = s + len; });
+  return { L: out, total: t };
+}
+function snap() { HIST.push(JSON.stringify(P)); if (HIST.length > 80) HIST.shift(); FUT = []; dirty(); }
+function dirty() { DIRTY = true; $("saved").textContent = "● modifié"; clearTimeout(dirty.t); dirty.t = setTimeout(save, 2500); }
+async function save(quiet = true) {
+  if (!P) return; P.name = $("pName").value.trim() || P.name;
+  const r = await api("api/project", P).catch(() => ({}));
+  if (r.ok) { DIRTY = false; $("saved").textContent = "✓ enregistré"; if (!quiet) note("Projet enregistré"); projList(); } else $("saved").textContent = "⚠ non enregistré";
+}
+async function projList() {
+  const l = await api("api/projects").catch(() => []);
+  $("pSel").innerHTML = (l.some(x => x.id === P.id) ? "" : `<option value="${P.id}">${esc(P.name)} (nouveau)</option>`) + l.map(x => `<option value="${x.id}">${esc(x.name)} · ${x.clips} clip(s)</option>`).join("");
+  $("pSel").value = P.id;
+}
+async function openProj(id) {
+  const j = id ? await api("api/project?id=" + encodeURIComponent(id)).catch(() => null) : null;
+  P = j && j.clips ? j : blank(); P.ovs = P.ovs || []; P.music = P.music || [];
+  HIST = []; FUT = []; SEL = null; T = 0; PLAY = false;
+  $("pName").value = P.name; $("fMode").value = P.fmt.mode; $("fFps").value = String(P.fmt.fps || 60);
+  try { localStorage.setItem("rsimStudioProj", P.id); } catch (e) {}
+  for (const c of P.clips) await loadInfo(c.file);
+  try { await rrReady(); for (const o of P.ovs) if (o.dash) await RR.dash(o.dash).catch(() => {}); } catch (e) {}
+  projList(); render(); zFit();
+}
+$("pSel").onchange = async () => { if (DIRTY) await save(); openProj($("pSel").value); };
+$("pNew").onclick = async () => { if (DIRTY) await save(); P = blank(); openProj(null).then(() => { P.id = "p" + Date.now(); projList(); }); };
+$("pSave").onclick = () => save(false);
+$("pDel").onclick = async () => { if (!confirm("Supprimer le projet « " + P.name + " » ? (les vidéos ne sont pas supprimées)")) return; await api("api/project/delete", { id: P.id }); openProj(null); };
+$("pName").oninput = () => { P.name = $("pName").value; dirty(); };
+$("fMode").onchange = () => { snap(); P.fmt.mode = $("fMode").value; P.clips.forEach(c => delete c.fit); render(); };
+$("fFps").onchange = () => { snap(); P.fmt.fps = +$("fFps").value; };
+async function loadInfo(file) {
+  if (INFO[file]) return INFO[file];
+  const j = await api("api/video?f=" + encodeURIComponent(file)).catch(() => ({})) || {};
+  INFO[file] = { tele: j.tele || [], off: +j.offset || 0, game: j.game || "", car: j.car || "", track: j.track || "", fps: j.fps };
+  return INFO[file];
+}
+
+/* ====================== lecture / apercu ====================== */
+const V = [$("v0"), $("v1")], st = $("st"), sx = st.getContext("2d"), AUD = {};
+V.forEach(v => { v.muted = false; v.addEventListener("loadedmetadata", () => { const c = P && P.clips.find(c => c.file === v.dataset.f); if (c && !c.vw) { c.vw = v.videoWidth; c.vh = v.videoHeight; } }); });
+function now() { return PLAY ? C0 + (performance.now() - P0) / 1000 : T; }
+function play(on) {
+  const total = lay().total; if (!total) return;
+  PLAY = on == null ? !PLAY : on;
+  if (PLAY) { if (T >= total - 0.02) T = 0; C0 = T; P0 = performance.now(); } else { T = now(); V.forEach(v => v.pause()); Object.values(AUD).forEach(a => a.pause()); }
+  $("pp").textContent = PLAY ? "⏸" : "▶";
+}
+function seek(t) { const total = lay().total; T = Math.max(0, Math.min(total, t)); if (PLAY) { C0 = T; P0 = performance.now(); } }
+$("pp").onclick = () => play(); $("bStart").onclick = () => seek(0); $("bEnd").onclick = () => seek(lay().total);
+/* video source : un element pour les clips pairs, un pour les impairs (transitions = deux images a la fois) */
+function syncVideo(seg, t, active) {
+  const v = V[seg.i % 2], c = seg.c, src = "media/" + encodeURIComponent(c.file);
+  if (v.dataset.f !== c.file) { v.dataset.f = c.file; v.src = src; }
+  const ts = c.in + Math.max(0, t - seg.s);
+  if (!active) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - c.in) > 0.05 && v.readyState) v.currentTime = c.in; return v; }
+  v.volume = Math.max(0, Math.min(1, c.vol ?? 1));
+  if (PLAY) { if (Math.abs(v.currentTime - ts) > 0.25) v.currentTime = ts; if (v.paused) v.play().catch(() => {}); }
+  else { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - ts) > 0.02 && !v.seeking) v.currentTime = ts; }
+  return v;
+}
+function syncMusic(t) {
+  for (const m of P.music) {
+    let a = AUD[m.id]; if (!a) { a = AUD[m.id] = new Audio("music/" + encodeURIComponent(m.file)); a.preload = "auto"; }
+    const len = m.out - m.in, on = t >= m.start && t < m.start + len;
+    if (!on || !PLAY) { if (!a.paused) a.pause(); continue; }
+    const ts = m.in + (t - m.start), lt = t - m.start;
+    let g = m.vol ?? 1; if (m.fadeIn > 0 && lt < m.fadeIn) g *= lt / m.fadeIn; if (m.fadeOut > 0 && len - lt < m.fadeOut) g *= Math.max(0, (len - lt) / m.fadeOut);
+    a.volume = Math.max(0, Math.min(1, g));
+    if (Math.abs(a.currentTime - ts) > 0.3) a.currentTime = ts; if (a.paused) a.play().catch(() => {});
+  }
+  for (const id in AUD) if (!P.music.some(m => m.id === id)) { AUD[id].pause(); delete AUD[id]; }
+}
+/* cadrage d'un clip dans l'image de sortie (meme calcul que studio.py) */
+function fitOf(c) { return c.fit || (P.fmt.mode === "fit" ? "fit" : P.fmt.mode === "crop" ? "crop" : "contain"); }
+function drawClip(g, v, c, OW, OH) {
+  const vw = v.videoWidth, vh = v.videoHeight; if (!vw || v.readyState < 2) return;
+  const zoom = Math.max(1, c.zoom || 1), pan = c.pan ?? 0.5, pany = c.panY ?? 0.5, f = fitOf(c);
+  if (f === "fit") {
+    const s = Math.max(OW / vw, OH / vh), cw = vw * s, ch = vh * s;
+    g.save(); g.filter = `blur(${Math.round(28 * OW / 1080)}px) brightness(0.92)`; g.drawImage(v, (OW - cw) / 2, (OH - ch) / 2, cw, ch); g.restore();
+    const fw = Math.min(OW * zoom, OW * 4), fh = vh * fw / vw; g.drawImage(v, (OW - fw) / 2, (OH - fh) * pany, fw, fh); return;
+  }
+  const s = (f === "crop" ? Math.max(OW / vw, OH / vh) : Math.min(OW / vw, OH / vh)) * zoom, sw = vw * s, sh = vh * s;
+  const cw = Math.min(sw, OW), ch = Math.min(sh, OH), x = (sw - cw) * pan, y = (sh - ch) * pany;
+  g.fillStyle = "#000"; g.fillRect(0, 0, OW, OH);
+  g.drawImage(v, x / s, y / s, cw / s, ch / s, (OW - cw) / 2, (OH - ch) / 2, cw, ch);
+}
+let tmpC = null;
+function layer(OW, OH) { if (!tmpC || tmpC.width !== OW || tmpC.height !== OH) { tmpC = document.createElement("canvas"); tmpC.width = OW; tmpC.height = OH; } const g = tmpC.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, OW, OH); return g; }
+/* transition (apercu proche de ffmpeg xfade) */
+function drawTrans(g, A, B, p, type, OW, OH) {
+  const easy = t => t;
+  if (type === "fadeblack" || type === "fadewhite") {
+    const col = type === "fadeblack" ? "#000" : "#fff";
+    if (p < 0.5) { A(g); g.globalAlpha = p * 2; } else { B(g); g.globalAlpha = (1 - p) * 2; }
+    g.fillStyle = col; g.fillRect(0, 0, OW, OH); g.globalAlpha = 1; return;
+  }
+  const wipe = { wipeleft: [OW * (1 - p), 0, OW * p, OH], wiperight: [0, 0, OW * p, OH], wipeup: [0, OH * (1 - p), OW, OH * p], wipedown: [0, 0, OW, OH * p] }[type];
+  if (wipe) { A(g); g.save(); g.beginPath(); g.rect(...wipe); g.clip(); B(g); g.restore(); return; }
+  const sl = { slideleft: [-1, 0], slideright: [1, 0], slideup: [0, -1], slidedown: [0, 1] }[type];
+  if (sl) { g.save(); g.translate(sl[0] * OW * p, sl[1] * OH * p); A(g); g.restore(); g.save(); g.translate(-sl[0] * OW * (1 - p), -sl[1] * OH * (1 - p)); B(g); g.restore(); return; }
+  if (type === "circleopen" || type === "circleclose") {
+    const R = Math.hypot(OW, OH) / 2, open = type === "circleopen";
+    (open ? A : B)(g); g.save(); g.beginPath(); g.arc(OW / 2, OH / 2, R * (open ? p : 1 - p), 0, Math.PI * 2); g.clip(); (open ? B : A)(g); g.restore(); return;
+  }
+  A(g); const l = layer(OW, OH); B(l); g.globalAlpha = easy(p); g.drawImage(tmpC, 0, 0); g.globalAlpha = 1;
+}
+/* telemetrie du clip sous la tete de lecture (pour les dashs) */
+const LERP = ["speed", "steer", "throttle", "brake", "clutch", "rpm", "cur"];
+function teleAt(inf, t) {
+  const T_ = inf && inf.tele; if (!T_ || !T_.length) return null;
+  t += inf.off || 0;
+  if (t <= T_[0][0]) return T_[0][1]; if (t >= T_[T_.length - 1][0]) return T_[T_.length - 1][1];
+  let a = 0, b = T_.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T_[m][0] <= t) a = m; else b = m; }
+  const [ta, fa] = T_[a], [tb, fb] = T_[b], k = tb > ta ? (t - ta) / (tb - ta) : 0, o = Object.assign({}, fa);
+  if (tb - ta < 0.5) for (const n of LERP) if (typeof fa[n] === "number" && typeof fb[n] === "number") o[n] = fa[n] + (fb[n] - fa[n]) * k;
+  return o;
+}
+function frameAt(t, L_) {
+  const segs = (L_ || lay().L).filter(s => t >= s.s && t < s.e), seg = segs[segs.length - 1];
+  if (!seg) return { connected: true };
+  const inf = INFO[seg.c.file] || {};
+  return Object.assign({ connected: true, game: inf.game, car: inf.car, track: inf.track }, teleAt(inf, seg.c.in + (t - seg.s)) || {});
+}
+const ovsAt = t => P.ovs.filter(o => t >= o.start && t < o.end);
+let VW = 1, VH = 1, ocv = null, octx = null;
+function draw() {
+  requestAnimationFrame(draw);
+  if (!P) return;
+  const { L: LL, total } = lay();
+  if (PLAY) { T = now(); if (T >= total) { T = total; play(false); } }
+  const t = T, [OW, OH] = outSize(), box = $("stw").getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const k = Math.min((box.width - 8) / OW, (box.height - 8) / OH), cw = Math.max(40, Math.floor(OW * k)), ch = Math.max(40, Math.floor(OH * k));
+  st.style.width = cw + "px"; st.style.height = ch + "px";
+  const W = Math.round(cw * dpr), H = Math.round(ch * dpr); VW = W; VH = H;
+  if (st.width !== W || st.height !== H) { st.width = W; st.height = H; }
+  sx.setTransform(1, 0, 0, 1, 0, 0); sx.fillStyle = "#000"; sx.fillRect(0, 0, W, H);
+  const tt = Math.min(t, total - 1e-3), act = LL.filter(s => tt >= s.s && tt < s.e), own = {};
+  act.forEach(s => own[s.i % 2] = s);
+  [0, 1].forEach(j => { if (own[j]) return; const nx = LL.find(s => s.i % 2 === j && s.s > tt); if (nx) syncVideo(nx, tt, false); else if (!V[j].paused) V[j].pause(); });
+  if (act.length === 2) {
+    const A = act[0], B = act[1], vA = syncVideo(A, tt, true), vB = syncVideo(B, tt, true), p = Math.min(1, Math.max(0, (tt - B.s) / (B.d || 1)));
+    drawTrans(sx, g => drawClip(g, vA, A.c, W, H), g => drawClip(g, vB, B.c, W, H), p, B.c.trans.type, W, H);
+  } else if (act.length === 1) drawClip(sx, syncVideo(act[0], tt, true), act[0].c, W, H);
+  else if (!LL.length) { sx.fillStyle = "#9AA1AB"; sx.font = `${16 * dpr}px Segoe UI`; sx.textAlign = "center"; sx.fillText("Ajoute une vidéo : bouton « ＋ Vidéo »", W / 2, H / 2); }
+  syncMusic(t);
+  if (RR && P.ovs.length) {
+    if (!ocv || ocv.width !== W || ocv.height !== H) { ocv = RR.canvas(W, H); octx = ocv.getContext("2d"); }
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, W, H); RR.drawAll(octx, ovsAt(t), frameAt(t, LL), W, H, t); sx.drawImage(ocv, 0, 0);
+    const o = SEL && SEL.k === "o" ? P.ovs.find(x => x.id === SEL.id) : null, s = o && RR.size(o);
+    if (o && s && t >= o.start && t < o.end) { const dw = o.w * W, dh = dw * s.h / s.w;
+      sx.save(); sx.translate(o.x * W + dw / 2, o.y * H + dh / 2); sx.rotate((o.rot || 0) * Math.PI / 180); sx.strokeStyle = "#E10600"; sx.lineWidth = 2 * dpr; sx.setLineDash([6 * dpr, 5 * dpr]);
+      sx.strokeRect(-dw / 2, -dh / 2, dw, dh); sx.restore(); }
+  }
+  $("tc").textContent = fT(t) + " / " + fT(total);
+  $("ph").style.left = (t * Z) + "px";
+  if (PLAY) { const sc = $("sc"), x = t * Z; if (x > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = x - 80; }
+}
+/* deplacer un dash a la souris sur l'apercu */
+st.addEventListener("pointerdown", e => {
+  if (!RR) return; const r = st.getBoundingClientRect(), px = (e.clientX - r.left) * VW / r.width, py = (e.clientY - r.top) * VH / r.height;
+  const list = ovsAt(T);
+  for (let i = list.length - 1; i >= 0; i--) { const o = list[i], s = RR.size(o); if (!s) continue;
+    const dw = o.w * VW, dh = dw * s.h / s.w, cx = o.x * VW + dw / 2, cy = o.y * VH + dh / 2, a = -(o.rot || 0) * Math.PI / 180, dx = px - cx, dy = py - cy;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
+    if (Math.abs(lx) <= dw / 2 && Math.abs(ly) <= dh / 2) { snap(); SEL = { k: "o", id: o.id }; render(); const x0 = o.x, y0 = o.y;
+      const mv = ev => { o.x = x0 + ((ev.clientX - r.left) * VW / r.width - px) / VW; o.y = y0 + ((ev.clientY - r.top) * VH / r.height - py) / VH; };
+      const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); inspector(); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); return; } }
+  play();
+});
+st.addEventListener("wheel", e => { const o = SEL && SEL.k === "o" ? P.ovs.find(x => x.id === SEL.id) : null; if (!o) return; e.preventDefault();
+  o.w = Math.max(0.02, Math.min(3, o.w * (e.deltaY < 0 ? 1.05 : 0.95))); dirty(); inspector(); }, { passive: false });
+
+/* ====================== timeline ====================== */
+function lanesOf(items, s, e) {            // dashs qui se chevauchent : sur plusieurs lignes
+  const ends = [], out = {};
+  [...items].sort((a, b) => s(a) - s(b)).forEach(it => { let l = ends.findIndex(x => x <= s(it) + 1e-6); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = e(it); out[it.id] = l; });
+  return { map: out, n: Math.max(1, ends.length) };
+}
+function render() {
+  const { L: LL, total } = lay(), full = Math.max(total + 10, ($("sc").clientWidth || 800) / Z);
+  $("lanes").style.width = (full * Z) + "px";
+  // regle
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120].find(s => s * Z >= 70) || 300; let rh = "";
+  for (let t = 0; t <= full; t += step) rh += `<i style="left:${t * Z}px;height:${t % (step * 2) ? 6 : 12}px"></i><span style="left:${t * Z}px">${fT(t).replace(/\.\d+$/, "")}</span>`;
+  $("ruler").innerHTML = rh;
+  // video
+  $("lV").style.height = "52px";
+  $("lV").innerHTML = LL.map(s => `<div class="blk v ${SEL && SEL.k === "v" && SEL.id === s.c.id ? "sel" : ""}" data-k="v" data-id="${s.c.id}" style="left:${s.s * Z}px;width:${Math.max(6, s.len * Z)}px;height:44px;background-image:url('media/${encodeURIComponent(s.c.file.replace(/\.(mp4|webm)$/i, ".jpg"))}')">
+    ${s.d ? `<div class="tx" style="width:${s.d * Z}px" title="Transition"></div>` : ""}<span class="n">${esc(s.c.name || s.c.file)}${(s.c.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
+  // dashs
+  const lo = lanesOf(P.ovs, o => o.start, o => o.end), hO = Math.max(40, lo.n * 30 + 8);
+  $("lO").style.height = hO + "px"; $("hOv").style.height = hO + "px";
+  $("lO").innerHTML = P.ovs.map(o => `<div class="blk o ${SEL && SEL.k === "o" && SEL.id === o.id ? "sel" : ""}" data-k="o" data-id="${o.id}" style="left:${o.start * Z}px;width:${Math.max(6, (o.end - o.start) * Z)}px;top:${4 + lo.map[o.id] * 30}px;height:26px"><span class="n">${esc(o.name || "Dash")}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
+  // musique
+  const lm = lanesOf(P.music, m => m.start, m => m.start + m.out - m.in), hM = Math.max(40, lm.n * 34 + 8);
+  $("lM").style.height = hM + "px"; $("hMu").style.height = hM + "px";
+  $("lM").innerHTML = P.music.map(m => `<div class="blk m ${SEL && SEL.k === "m" && SEL.id === m.id ? "sel" : ""}" data-k="m" data-id="${m.id}" style="left:${m.start * Z}px;width:${Math.max(6, (m.out - m.in) * Z)}px;top:${4 + lm.map[m.id] * 34}px;height:30px"><span class="n">🎵 ${esc(m.file)}${(m.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
+  document.querySelectorAll(".blk").forEach(b => b.onpointerdown = blkDown);
+  inspector();
+}
+const find = (k, id) => (k === "v" ? P.clips : k === "o" ? P.ovs : P.music).find(x => x.id === id);
+function blkDown(e) {
+  e.stopPropagation(); const b = e.currentTarget, k = b.dataset.k, id = b.dataset.id, it = find(k, id), edge = e.target.classList.contains("e") ? (e.target.classList.contains("l") ? "l" : "r") : "";
+  SEL = { k, id }; snap(); const x0 = e.clientX, o = clone(it), dur = k === "v" ? (it.dur || 1e9) : k === "m" ? (it.dur || 1e9) : 1e9;
+  document.querySelectorAll(".blk").forEach(x => x.classList.toggle("sel", x === b)); inspector();
+  let moved = false;
+  const C0L = lay().L.map(x => ({ id: x.c.id, c: x.s + x.len / 2 }));
+  const mv = ev => { const dt = (ev.clientX - x0) / Z; if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
+    if (k === "v") {
+      if (edge === "l") it.in = Math.max(0, Math.min(o.out - 0.1, o.in + dt));
+      else if (edge === "r") it.out = Math.min(dur, Math.max(o.in + 0.1, o.out + dt));
+      else { // deplacer = changer l'ordre (selon le milieu du clip par rapport aux autres)
+        const tx = C0L.find(x => x.id === id).c + dt, to = C0L.filter(x => x.id !== id && x.c < tx).length, cur = P.clips.indexOf(it);
+        if (to !== cur) { P.clips.splice(cur, 1); P.clips.splice(to, 0, it); }
+      }
+    } else if (k === "o") {
+      if (edge === "l") it.start = Math.max(0, Math.min(o.end - 0.1, o.start + dt));
+      else if (edge === "r") it.end = Math.max(o.start + 0.1, o.end + dt);
+      else { const len = o.end - o.start; it.start = Math.max(0, o.start + dt); it.end = it.start + len; }
+    } else {
+      if (edge === "l") { const nd = Math.max(-o.in, Math.min(o.out - o.in - 0.1, dt)); it.in = o.in + nd; it.start = Math.max(0, o.start + nd); }
+      else if (edge === "r") it.out = Math.min(dur, Math.max(o.in + 0.1, o.out + dt));
+      else it.start = Math.max(0, o.start + dt);
+    }
+    render(); };
+  const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (!moved) { HIST.pop(); } else dirty();
+    if (!moved && k !== "v") {} render(); };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up);
+}
+$("ruler").onpointerdown = e => { const r = $("lanes").getBoundingClientRect(); const go = ev => seek((ev.clientX - r.left) / Z); go(e);
+  const up = () => { removeEventListener("pointermove", go); removeEventListener("pointerup", up); }; addEventListener("pointermove", go); addEventListener("pointerup", up); };
+["lV", "lO", "lM"].forEach(id => $(id).onpointerdown = e => { if (e.target.id !== id) return; const r = $("lanes").getBoundingClientRect(); seek((e.clientX - r.left) / Z); SEL = null; render(); });
+function zoom(f, cx) { const sc = $("sc"), t = (sc.scrollLeft + (cx ?? sc.clientWidth / 2)) / Z; Z = Math.max(4, Math.min(600, Z * f)); render(); sc.scrollLeft = t * Z - (cx ?? sc.clientWidth / 2); }
+function zFit() { const total = lay().total || 30; Z = Math.max(4, Math.min(600, ($("sc").clientWidth - 40) / total)); render(); }
+$("zIn").onclick = () => zoom(1.4); $("zOut").onclick = () => zoom(1 / 1.4); $("zFit").onclick = zFit;
+$("sc").addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - $("sc").getBoundingClientRect().left); } }, { passive: false });
+
+/* ====================== edition : couper, dupliquer, supprimer, annuler ====================== */
+function cut() {
+  const t = T;
+  if (SEL && SEL.k === "o") { const o = find("o", SEL.id); if (o && t > o.start + 0.05 && t < o.end - 0.05) { snap(); const n = clone(o); n.id = uid(); o.end = t; n.start = t; P.ovs.push(n); render(); return; } }
+  if (SEL && SEL.k === "m") { const m = find("m", SEL.id); if (m) { const lt = t - m.start; if (lt > 0.05 && lt < m.out - m.in - 0.05) { snap(); const n = clone(m); n.id = uid(); m.out = m.in + lt; n.in = m.out; n.start = t; m.fadeOut = 0; n.fadeIn = 0; P.music.push(n); render(); return; } } }
+  const { L: LL } = lay(), seg = [...LL].reverse().find(s => t > s.s + 0.05 && t < s.e - 0.05);
+  if (!seg) return note("Place la tête de lecture sur un clip pour le couper");
+  snap(); const c = seg.c, n = clone(c); n.id = uid(); const at = c.in + (t - seg.s); c.out = at; n.in = at; n.trans = { type: "none", dur: 0.5 };
+  P.clips.splice(seg.i + 1, 0, n); SEL = { k: "v", id: n.id }; render(); note("Coupé à " + fT(t));
+}
+function dup() {
+  if (!SEL) return note("Choisis d'abord un élément de la timeline");
+  snap(); const it = find(SEL.k, SEL.id); if (!it) return; const n = clone(it); n.id = uid();
+  if (SEL.k === "v") P.clips.splice(P.clips.indexOf(it) + 1, 0, n);
+  else if (SEL.k === "o") { const len = it.end - it.start; n.start = it.end; n.end = it.end + len; P.ovs.push(n); }
+  else { n.start = it.start + (it.out - it.in); P.music.push(n); }
+  SEL = { k: SEL.k, id: n.id }; render();
+}
+function del() {
+  if (!SEL) return; snap(); const arr = SEL.k === "v" ? P.clips : SEL.k === "o" ? P.ovs : P.music, i = arr.findIndex(x => x.id === SEL.id);
+  if (i >= 0) arr.splice(i, 1); SEL = null; render();
+}
+function undo() { if (!HIST.length) return; FUT.push(JSON.stringify(P)); P = JSON.parse(HIST.pop()); SEL = null; render(); dirty(); }
+function redo() { if (!FUT.length) return; HIST.push(JSON.stringify(P)); P = JSON.parse(FUT.pop()); SEL = null; render(); dirty(); }
+$("tCut").onclick = cut; $("tDup").onclick = dup; $("tDel").onclick = del; $("tUndo").onclick = undo; $("tRedo").onclick = redo;
+addEventListener("keydown", e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const fps = P.fmt.fps || 60;
+  if (e.code === "Space") { e.preventDefault(); play(); }
+  else if (e.code === "KeyS" && !e.ctrlKey) cut();
+  else if (e.code === "KeyS" && e.ctrlKey) { e.preventDefault(); save(false); }
+  else if (e.code === "KeyD" && e.ctrlKey) { e.preventDefault(); dup(); }
+  else if (e.code === "KeyZ" && e.ctrlKey) { e.preventDefault(); undo(); }
+  else if (e.code === "KeyY" && e.ctrlKey) { e.preventDefault(); redo(); }
+  else if (e.code === "Delete" || e.code === "Backspace") del();
+  else if (e.code === "ArrowRight") seek(T + (e.shiftKey ? 1 : 1 / fps));
+  else if (e.code === "ArrowLeft") seek(T - (e.shiftKey ? 1 : 1 / fps));
+  else if (e.code === "Home") seek(0); else if (e.code === "End") seek(lay().total);
+});
+
+/* ====================== inspecteur ====================== */
+const rng = (lab, key, min, max, step, val, unit = "") => `<label class="r">${lab}<input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" value="${val}"><b>${(+val).toFixed(step < 1 ? 2 : 0)}${unit}</b></label>`;
+const num = (lab, key, val, step = 0.01) => `<label>${lab}<input type="number" data-key="${key}" step="${step}" value="${(+val).toFixed(step >= 1 ? 0 : 2)}"></label>`;
+const SKIPP = ["id", "type", "x", "y", "w", "h", "rules", "showIf", "zones", "dash", "family", "rot"];
+function inspector() {
+  const I = $("ins"); if (!P) return;
+  const it = SEL && find(SEL.k, SEL.id);
+  if (!it) {
+    const { total } = lay(), [OW, OH] = outSize();
+    I.innerHTML = `<h3>Projet</h3><div class="muted">${P.clips.length} clip(s) · ${P.music.length} son(s) · ${P.ovs.length} dash(s) · durée ${fT(total)}<br>Sortie ${OW}×${OH} à ${P.fmt.fps} i/s</div>
+      <p class="muted" style="margin-top:12px">Clique un bloc de la timeline pour le régler. Les bords d'un bloc se tirent pour raccourcir. Glisse un clip pour changer l'ordre.</p>
+      <p class="muted">Transitions : choisis un clip (pas le premier) puis la transition « avec le clip d'avant ».</p>`;
+    return;
+  }
+  if (SEL.k === "v") {
+    const i = P.clips.indexOf(it), f = fitOf(it), inf = INFO[it.file] || {};
+    I.innerHTML = `<h3>🎬 ${esc(it.name || it.file)}</h3><div class="muted">${inf.tele && inf.tele.length ? "📈 télémétrie : les dashs suivent ce clip" : "pas de télémétrie"}</div>
+      <div class="g2" style="margin-top:8px">${num("Début dans la vidéo (s)", "in", it.in)}${num("Fin dans la vidéo (s)", "out", it.out)}</div>
+      ${rng("Volume", "vol", 0, 2, 0.05, it.vol ?? 1, "")}
+      <label>Cadrage <select data-key="fit"><option value="contain" ${f === "contain" ? "selected" : ""}>Image entière</option><option value="crop" ${f === "crop" ? "selected" : ""}>Remplir (recadrer)</option><option value="fit" ${f === "fit" ? "selected" : ""}>Image entière + fond flou</option></select></label>
+      ${rng("Zoom", "zoom", 1, 3, 0.01, it.zoom || 1)}${rng("Cadrage ↔", "pan", 0, 1, 0.01, it.pan ?? 0.5)}${rng("Cadrage ↕", "panY", 0, 1, 0.01, it.panY ?? 0.5)}
+      ${i > 0 ? `<label>Transition avec le clip d'avant <select data-key="trans.type">${TRANS.map(([v, n]) => `<option value="${v}" ${((it.trans || {}).type || "none") === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${rng("Durée de la transition", "trans.dur", 0.1, 3, 0.05, (it.trans || {}).dur || 0.5, " s")}` : `<p class="muted">Premier clip : pas de transition avant.</p>`}
+      <div style="display:flex;gap:6px;margin-top:8px"><button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button><button data-act="speedup" title="Dupliquer">⧉</button></div>`;
+  } else if (SEL.k === "m") {
+    I.innerHTML = `<h3>🎵 ${esc(it.file)}</h3>
+      <div class="g2">${num("Commence à (s)", "start", it.start)}${num("Début du son (s)", "in", it.in)}${num("Fin du son (s)", "out", it.out)}</div>
+      ${rng("Volume", "vol", 0, 2, 0.05, it.vol ?? 1)}${rng("Fondu d'entrée", "fadeIn", 0, 10, 0.1, it.fadeIn || 0, " s")}${rng("Fondu de sortie", "fadeOut", 0, 10, 0.1, it.fadeOut || 0, " s")}
+      <div style="display:flex;gap:6px;margin-top:8px"><button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button><button data-act="atplay">Placer à la tête de lecture</button></div>`;
+  } else {
+    const w = it.def && it.def._el ? it.def.pages[0].widgets[0] : null;
+    I.innerHTML = `<h3>🧩 ${esc(it.name || "Dash")}</h3>
+      <div class="g2">${num("Apparaît à (s)", "start", it.start)}${num("Disparaît à (s)", "end", it.end)}</div>
+      ${rng("Taille", "w", 0.02, 1.5, 0.005, it.w)}${rng("Rotation", "rot", -180, 180, 1, it.rot || 0, "°")}${rng("Opacité", "op", 0.05, 1, 0.05, it.op ?? 1)}
+      ${rng("Position ↔", "x", -0.5, 1.2, 0.002, it.x)}${rng("Position ↕", "y", -0.5, 1.2, 0.002, it.y)}
+      ${w ? "" : num("Page du dash", "page", it.page || 0, 1)}
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button data-act="whole">Toute la vidéo</button><button data-act="atplay">Commencer ici</button><button data-act="endhere">Finir ici</button></div>
+      ${w ? `<div class="props">${Object.keys(w).filter(k => !SKIPP.includes(k) && w[k] !== null && typeof w[k] !== "object").map(k => { const v = w[k];
+        return typeof v === "boolean" ? `<label>${esc(k)}<input type="checkbox" data-wp="${k}" ${v ? "checked" : ""}></label>` : typeof v === "number" ? `<label>${esc(k)}<input type="number" step="any" data-wp="${k}" value="${v}"></label>`
+          : `<label>${esc(k)}<input type="text" data-wp="${k}" value="${esc(v)}" ${k === "field" ? 'list="fieldsDL"' : ""}></label>`; }).join("")}</div>` : ""}`;
+  }
+  I.querySelectorAll("[data-key]").forEach(el => { el.onfocus = el.onpointerdown = () => { if (!el._s) { snap(); el._s = 1; } };
+    el.oninput = el.onchange = () => { const k = el.dataset.key, v = el.tagName === "SELECT" ? el.value : +el.value;
+      if (k.startsWith("trans.")) { it.trans = it.trans || { type: "none", dur: 0.5 }; it.trans[k.slice(6)] = v; } else it[k] = v;
+      if (SEL.k === "v") { it.in = Math.max(0, Math.min(it.in, (it.dur || 1e9) - 0.1)); it.out = Math.max(it.in + 0.1, Math.min(it.out, it.dur || 1e9)); }
+      const b = el.nextElementSibling; if (b && b.tagName === "B") b.textContent = (+v).toFixed(+el.step < 1 ? 2 : 0) + (k === "rot" ? "°" : /dur|fade/.test(k) ? " s" : "");
+      dirty(); if (el.type !== "range" || /trans|in|out|start|end/.test(k)) renderSoft(); }; });
+  I.querySelectorAll("[data-wp]").forEach(el => { el.oninput = () => { const w = it.def.pages[0].widgets[0], k = el.dataset.wp; w[k] = el.type === "checkbox" ? el.checked : el.type === "number" ? +el.value : el.value; dirty(); }; });
+  I.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { snap(); const a = b.dataset.act;
+    if (a === "mute") it.vol = (it.vol ?? 1) === 0 ? 1 : 0;
+    if (a === "atplay") { if (SEL.k === "o") { const len = it.end - it.start; it.start = T; it.end = T + len; } else it.start = T; }
+    if (a === "endhere" && T > it.start) it.end = T;
+    if (a === "whole") { it.start = 0; it.end = Math.max(0.5, lay().total); }
+    if (a === "speedup") { dup(); return; }
+    render(); });
+}
+function renderSoft() { const a = document.activeElement, k = a && a.dataset && a.dataset.key; const sc = $("sc").scrollLeft; render(); $("sc").scrollLeft = sc;
+  if (k) { const el = $("ins").querySelector(`[data-key="${k}"]`); if (el && el.type !== "range") { el.focus(); } } }
+
+/* ====================== ajout : videos, musiques, dashs ====================== */
+let DLG = null, DTABS = [], DTAB = 0, THUMBS = {};
+function dlg(title, tabs, extra = "") { DLG = title; DTABS = tabs; DTAB = 0; $("dT").textContent = title; $("dX2").innerHTML = extra; $("dQ").value = ""; $("dlg").classList.add("on"); dTabs(); dItems(); }
+function closeDlg() { $("dlg").classList.remove("on"); }
+$("dX").onclick = closeDlg; $("dlg").addEventListener("pointerdown", e => { if (e.target.id === "dlg") closeDlg(); });
+$("dQ").oninput = () => { clearTimeout(dItems.t); dItems.t = setTimeout(dItems, 200); };
+function dTabs() { $("dTabs").hidden = DTABS.length < 2; $("dTabs").innerHTML = DTABS.map((t, i) => `<button class="${i === DTAB ? "sel" : ""}" data-t="${i}">${esc(t[0])} <small>${t[1].length}</small></button>`).join("");
+  $("dTabs").querySelectorAll("[data-t]").forEach(b => b.onclick = () => { DTAB = +b.dataset.t; dTabs(); dItems(); }); }
+function dItems() {
+  const q = $("dQ").value.trim().toLowerCase(), items = q ? DTABS.flatMap(t => t[1]).filter(x => (x.name + " " + (x.sub || "")).toLowerCase().includes(q)) : (DTABS[DTAB] || [])[1] || [];
+  $("dItems").innerHTML = items.slice(0, 400).map((x, i) => `<div class="it" data-i="${i}">${x.noimg ? "" : `<img data-k="${esc(x.key)}" src="${esc(x.img || THUMBS[x.key] || "")}" alt="">`}<div title="${esc(x.name)}">${esc(x.name)}<br><span class="muted">${esc(x.sub || "")}</span></div></div>`).join("") || `<div class="muted">Rien ici.</div>`;
+  $("dItems").querySelectorAll(".it").forEach(el => el.onclick = async () => { const x = items[+el.dataset.i]; try { await x.add(); closeDlg(); } catch (e) { note("Impossible : " + e.message); } });
+  const todo = items.slice(0, 400).filter(x => x.def && !x.img && !THUMBS[x.key]), gen = dItems.gen = (dItems.gen || 0) + 1;
+  (async () => { for (const x of todo) { if (gen !== dItems.gen || !$("dlg").classList.contains("on")) return;
+    try { THUMBS[x.key] = RR.thumb(await x.def()); const im = $("dItems").querySelector(`img[data-k="${CSS.escape(x.key)}"]`); if (im) im.src = THUMBS[x.key]; } catch (e) {}
+    await new Promise(r => setTimeout(r, 0)); } })();
+}
+function meta(src, audio) { return new Promise(res => { const m = document.createElement(audio ? "audio" : "video"); m.preload = "metadata"; m.muted = true;
+  m.onloadedmetadata = () => res({ dur: m.duration, w: m.videoWidth, h: m.videoHeight }); m.onerror = () => res({ dur: 0 }); m.src = src; }); }
+$("aVid").onclick = async () => {
+  const vids = await api("api/videos").catch(() => []);
+  dlg("Ajouter une vidéo (à la fin)", [["Mes vidéos", vids.map(v => ({ key: "v:" + v.file, name: v.car || v.game || v.file, sub: `${v.track || ""} ${v.duration ? Math.round(v.duration) + " s" : ""}${v.telePts ? " · 📈" : ""}${v.lib ? " · RSIM Dash" : ""}`,
+    img: v.thumb ? "media/" + encodeURIComponent(v.file.replace(/\.(mp4|webm)$/i, ".jpg")) : "",
+    add: async () => { const m = await meta("media/" + encodeURIComponent(v.file)); if (!m.dur) throw new Error("vidéo illisible");
+      await loadInfo(v.file); snap();
+      if (P.fmt.mode === "orig" && !P.clips.length && m.w) { P.fmt.ow = m.w; P.fmt.oh = m.h; }
+      P.clips.push({ id: uid(), file: v.file, name: v.car || v.game || v.file, in: 0, out: m.dur, dur: m.dur, vw: m.w, vh: m.h, vol: 1, trans: { type: "none", dur: 0.5 } });
+      SEL = { k: "v", id: P.clips[P.clips.length - 1].id }; render(); zFit(); note("Vidéo ajoutée"); } }))]]);
+};
+$("aMus").onclick = async () => {
+  const l = await api("api/music").catch(() => []);
+  dlg("Ajouter une musique / un son (à la tête de lecture)", [["Mes sons", l.map(m => ({ key: "m:" + m.file, name: m.file, sub: (m.size / 1e6).toFixed(1) + " Mo", noimg: true,
+    add: async () => { const md = await meta("music/" + encodeURIComponent(m.file), true); snap();
+      P.music.push({ id: uid(), file: m.file, start: T, in: 0, out: md.dur || 30, dur: md.dur || 30, vol: 0.6, fadeIn: 1, fadeOut: 2 });
+      SEL = { k: "m", id: P.music[P.music.length - 1].id }; render(); note("Son ajouté"); } }))]], `<button id="mUp" class="red">⬆ Importer des sons</button>`);
+  $("mUp").onclick = () => $("mFile").click();
+};
+$("mFile").onchange = async () => { for (const f of $("mFile").files) { note("Import de " + f.name + "…");
+    const r = await (await fetch("api/music/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f })).json(); if (!r.ok) note(r.error || "Import raté"); }
+  $("mFile").value = ""; $("aMus").click(); };
+async function rrReady() {
+  if (RR) return RR; const f = $("rr");
+  for (let i = 0; i < 100 && !(f.contentWindow && f.contentWindow.RR); i++) await new Promise(r => setTimeout(r, 100));
+  const R = f.contentWindow && f.contentWindow.RR; if (!R || !R.ok) throw new Error("Dashs indisponibles : lance RSIM Dash");
+  await R.fonts(); RR = R;
+  try { const dl = document.createElement("datalist"); dl.id = "fieldsDL"; dl.innerHTML = (R.fields() || []).map(x => `<option value="${esc(x)}">`).join(""); document.body.appendChild(dl); } catch (e) {}
+  return RR;
+}
+function addOv(o, full) {
+  const [OW, OH] = outSize(), s = RR.size(o) || { w: 1000, h: 450 };
+  if (full) { o.w = 1; o.x = 0; o.y = P.fmt.mode === "orig" ? 0 : 0.35; }
+  if (o.w == null) o.w = Math.min(0.9, Math.max(0.06, s.w / (P.fmt.mode === "orig" ? 1920 : 1080) * 0.6));
+  if (o.x == null) { o.x = (1 - o.w) / 2; o.y = 0.5 - (o.w * OW * s.h / s.w / OH) / 2; }
+  const total = lay().total || 10;
+  snap(); P.ovs.push(Object.assign({ id: uid(), start: T >= total - 0.2 ? 0 : T, end: total, op: 1, page: 0, rot: 0 }, o));
+  SEL = { k: "o", id: P.ovs[P.ovs.length - 1].id }; render(); note("« " + (o.name || "élément") + " » ajouté jusqu'à la fin : règle sa durée sur la timeline");
+}
+$("aOv").onclick = async () => {
+  try { await rrReady(); } catch (e) { return note(e.message); }
+  const [dl, ov] = await Promise.all([RR.list().catch(() => []), RR.overlays()]);
+  const metaD = {}; (ov.dashes || []).forEach(d => metaD[d.id] = d);
+  const kind = d => { const c = (metaD[d.id] || {}).cat || ""; return /^pack/.test(d.id) ? "pack" : /^ovl_/.test(d.id) || /overlay/i.test(c) ? "ovl" : /^(bb|bbg)_/.test(d.id) || /button box/i.test(c) ? "box" : "dash"; };
+  const dI = (d, full) => ({ key: "d:" + d.id, name: d.name || d.id, sub: (metaD[d.id] || {}).cat || "", def: () => RR.dash(d.id), add: async () => { await RR.dash(d.id); addOv({ dash: d.id, name: d.name || d.id }, full); } });
+  const car = (P.clips[0] && (INFO[P.clips[0].file] || {}).car) || "";
+  const tabs = [
+    ["Dashs", dl.filter(d => kind(d) === "dash").map(d => dI(d))],
+    ["Overlays", (ov.list || []).filter(o => o.dash).map(o => ({ key: "o:" + o.id, name: "★ " + o.name, sub: "Overlay en jeu", def: () => RR.dash(o.dash), add: async () => { await RR.dash(o.dash); addOv({ dash: o.dash, name: o.name }); } }))
+      .concat(dl.filter(d => kind(d) === "ovl").map(d => dI(d)))],
+    ["Packs", ["rally", "circuit"].map(disc => ({ key: "p:" + disc + car, name: "Pack auto · " + (disc === "rally" ? "rallye" : "circuit"), sub: car, def: () => RR.pack(car, disc),
+      add: async () => addOv({ def: await RR.pack(car, disc), name: "Pack " + disc }, true) })).concat(dl.filter(d => kind(d) === "pack").map(d => dI(d, true)))],
+    ["Button box", dl.filter(d => kind(d) === "box").map(d => dI(d))],
+  ];
+  RR.catalog().forEach(([n, ic, items]) => tabs.push([ic + " " + n, items.map((it, j) => ({ key: "e:" + n + j, name: it[0], sub: it[1],
+    img: it[1] === "image" && it[2] && it[2].src ? ((s0 => /^(data:|blob:|https?:|\/)/.test(s0) ? s0 : "r/" + s0)(RR.imgSrc(it[2].src))) : "",
+    def: () => RR.widget(it[1], it[2]), add: async () => addOv({ def: Object.assign(await RR.widget(it[1], it[2]), { name: it[0] }), name: it[0] }) }))]));
+  dlg("Ajouter un dash, un overlay ou un élément (à la tête de lecture)", tabs);
+};
+
+/* ====================== export ====================== */
+let EXP = null;
+$("bExp").onclick = async () => {
+  if (EXP) return; const { L: LL, total } = lay(); if (!LL.length) return note("Ajoute au moins une vidéo");
+  if (DIRTY) await save();
+  play(false);
+  if (P.ovs.length) try { await rrReady(); } catch (e) { return note(e.message); }
+  const [OW, OH] = outSize(), fps = P.fmt.fps || 60, N = Math.floor(total * fps);
+  let x0 = OW, y0 = OH, x1 = 0, y1 = 0;
+  for (const o of P.ovs) { const b = RR && RR.bounds(o, OW, OH); if (!b) continue; x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
+  x0 = Math.max(0, Math.floor(x0 / 2) * 2); y0 = Math.max(0, Math.floor(y0 / 2) * 2); x1 = Math.min(OW, Math.ceil(x1)); y1 = Math.min(OH, Math.ceil(y1));
+  const has = P.ovs.length > 0 && x1 > x0 && y1 > y0, bw = has ? Math.max(2, Math.ceil((x1 - x0) / 2) * 2) : 0, bh = has ? Math.max(2, Math.ceil((y1 - y0) / 2) * 2) : 0;
+  const proj = clone(P); proj.fmt.ow = OW; proj.fmt.oh = OH;
+  const s = await api("api/project/export", { project: proj, x: has ? x0 : 0, y: has ? y0 : 0, w: bw, h: bh, frames: N });
+  if (!s.ok) return note(s.error || "Export impossible", 5000);
+  EXP = { id: s.id, stop: false }; $("expP").hidden = false; $("expX").hidden = false; $("bExp").disabled = true;
+  const t0 = performance.now();
+  try {
+    if (has) {
+      const c = RR.canvas(bw, bh), g = c.getContext("2d");
+      for (let i = 0; i < N && !EXP.stop; i++) {
+        const t = i / fps; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); RR.drawAll(g, ovsAt(t), frameAt(t, LL), OW, OH, t, x0, y0);
+        const blob = await new Promise(r => c.toBlob(r, "image/png"));
+        const r = await (await fetch("api/export/frame?id=" + s.id, { method: "POST", body: blob })).json(); if (!r.ok) throw new Error(r.error);
+        if (i % 15 === 0) { const el = (performance.now() - t0) / 1000, rate = (i + 1) / el; $("expP").value = i / N; $("expT").textContent = `${Math.round(i / N * 100)} % · reste ≈ ${Math.round((N - i) / rate)} s`; }
+      }
+    } else $("expT").textContent = "Assemblage et encodage…";
+    $("expT").textContent = "Encodage de la fin…";
+    const e = await api("api/export/end", { id: s.id, cancel: EXP.stop });
+    note(e.cancel ? "Export annulé" : e.ok ? `Vidéo prête : ${e.file} (onglet Montage › Galerie)` : e.error, 6000);
+  } catch (err) { await api("api/export/end", { id: s.id, cancel: true }).catch(() => {}); note("Export raté : " + err.message, 6000); }
+  EXP = null; $("expP").hidden = true; $("expX").hidden = true; $("bExp").disabled = false; $("expT").textContent = "";
+};
+$("expX").onclick = () => { if (EXP) EXP.stop = true; };
+
+/* ====================== demarrage ====================== */
+addEventListener("resize", () => render());
+addEventListener("beforeunload", () => { if (DIRTY) navigator.sendBeacon && navigator.sendBeacon("api/project", new Blob([JSON.stringify(P)], { type: "application/json" })); });
+let start = null; try { start = localStorage.getItem("rsimStudioProj"); } catch (e) {}
+P = blank(); openProj(start); requestAnimationFrame(draw);
+rrReady().catch(() => {});
+</script>
+</body>
+</html>

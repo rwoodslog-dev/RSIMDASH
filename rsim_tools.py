@@ -57,7 +57,7 @@ def main():
     except Exception:
         pass
     import server                          # import explicite = PyInstaller embarque tout
-    import acsuite, capture, devices, exporter, inputs, optimize, pithouse, rigs, telelink, telemetry  # noqa: F401
+    import acsuite, capture, devices, exporter, inputs, optimize, pithouse, rigs, studio, telelink, telemetry  # noqa: F401
     deja = running()
     try:
         import webview

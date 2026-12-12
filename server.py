@@ -23,6 +23,7 @@ import inputs
 import optimize
 import pithouse
 import rigs
+import studio
 import telelink
 import telemetry
 
@@ -40,7 +41,8 @@ FFB_FEELS = ["weight", "road", "kerb", "front", "rear", "calm", "center"]      #
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml",
         ".woff2": "font/woff2", ".mp4": "video/mp4", ".webm": "video/webm", ".jpg": "image/jpeg", ".webp": "image/webp",
-        ".ttf": "font/ttf", ".otf": "font/otf", ".jpeg": "image/jpeg", ".gif": "image/gif", ".ico": "image/x-icon"}
+        ".ttf": "font/ttf", ".otf": "font/otf", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac",
+        ".ogg": "audio/ogg", ".flac": "audio/flac", ".opus": "audio/ogg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".ico": "image/x-icon"}
 
 SIM_WORDS = ("assetto", "mans", "automobilista", "raceroom", "rally", "rfactor", "iracing", "beamng", "f1", "dirt", "wrc", "forza",
              "gran", "project cars", "kart", "race", "racing", "drift")
@@ -217,6 +219,7 @@ class State:
         self.rigs = rigs.Rigs(BASE, None, self.ac, lambda g: g == "ACC" and "acc.exe" in telemetry.running_processes())
         self.cap = capture.Capture(BASE, self.link, self.link.frame, self.on_cap)
         self.exp = exporter.Exporter(self.cap)
+        self.studio = studio.Studio(BASE, self.cap)        # projets de montage (timeline) + musiques
         self.hk = inputs.Hotkeys(self.hotkey)
         self.set_hotkeys()
 
@@ -347,8 +350,8 @@ def make_handler(st):
             except Exception:
                 return self.send(502, {"error": "RSIM Dash injoignable (lance RSIM Dash)"})
 
-        def media(self, name, download=False, photo=False):
-            path = (st.cap.photo_path if photo else st.cap.safe)(unquote(name))
+        def media(self, name, download=False, photo=False, music=False):
+            path = (st.studio.music_path if music else st.cap.photo_path if photo else st.cap.safe)(unquote(name))
             if not path or not os.path.isfile(path):
                 return self.send(404, {"error": "introuvable"})
             size = os.path.getsize(path)
@@ -398,6 +401,8 @@ def make_handler(st):
                     return self.media(p[7:], "dl" in q)
                 if p.startswith("/photo/"):
                     return self.media(p[7:], "dl" in q, photo=True)
+                if p.startswith("/music/"):
+                    return self.media(p[7:], "dl" in q, music=True)
                 if p == "/api/ping":
                     return self.send(200, {"app": "rsim-tools", "version": 1})
                 if p == "/api/link":
@@ -471,6 +476,16 @@ def make_handler(st):
                     return self.send(200, st.exp.status())
                 if p == "/api/layouts":
                     return self.send(200, load_json(os.path.join(BASE, "montage_layouts.json"), []) or [])
+                # ---- studio (montage sur timeline)
+                if p == "/api/projects":
+                    return self.send(200, st.studio.projects())
+                if p == "/api/project":
+                    pr = st.studio.project(g("id"))
+                    return self.send(200 if pr else 404, pr or {"error": "introuvable"})
+                if p == "/api/music":
+                    return self.send(200, st.studio.music())
+                if p == "/api/transitions":
+                    return self.send(200, studio.TRANSITIONS)
                 return self.static(p.lstrip("/"))
             except Exception as e:
                 print("  ! GET %s : %s" % (p, e))
@@ -483,6 +498,8 @@ def make_handler(st):
             n = int(self.headers.get("Content-Length") or 0)
             if p == "/api/export/frame":                  # image PNG brute (pas de JSON)
                 return self.send(200, st.exp.frame((q.get("id") or [""])[0], self.rfile.read(n)))
+            if p == "/api/music/upload":                  # fichier son brut, nom dans ?name=
+                return self.send(200, st.studio.music_save(unquote((q.get("name") or [""])[0]), self.rfile.read(n)))
             try:
                 data = json.loads(self.rfile.read(n) or b"{}")
             except Exception:
@@ -547,6 +564,14 @@ def make_handler(st):
                     return self.send(200, {"ok": st.cap.photo_delete(data.get("f"))})
                 if p == "/api/export/start":
                     return self.send(200, st.exp.start(data))
+                if p == "/api/project":
+                    return self.send(200, st.studio.save(data))
+                if p == "/api/project/delete":
+                    return self.send(200, st.studio.delete(data.get("id")))
+                if p == "/api/music/delete":
+                    return self.send(200, st.studio.music_delete(data.get("f")))
+                if p == "/api/project/export":
+                    return self.send(200, st.exp.start_project(st.studio, data))
                 if p == "/api/export/end":
                     return self.send(200, st.exp.end(data.get("id"), bool(data.get("cancel"))))
                 if p == "/api/layouts":                      # modeles de placement des dashs (reutilisables d'une video a l'autre)

@@ -6,6 +6,7 @@ Formats : original (meme taille que la video) ou TikTok 9:16 (1080x1920) en reca
 ou image entiere sur fond flou."""
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -89,6 +90,41 @@ class Exporter:
             threading.Thread(target=self._read_err, args=(self.job,), daemon=True).start()
             return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out), "ow": ow, "oh": oh}
 
+    def start_project(self, studio, d):
+        """Export d'un projet du Studio. d = {project, x, y, w, h, frames} (w > 0 : la page envoie les images des dashs)."""
+        with self.lock:
+            if self.job:
+                return {"ok": False, "error": "Un export est déjà en cours"}
+            if not self.cap.ffmpeg:
+                return {"ok": False, "error": "ffmpeg introuvable"}
+            proj = d.get("project") or {}
+            ov = {"x": int(d.get("x") or 0), "y": int(d.get("y") or 0)} if int(d.get("w") or 0) > 0 else None
+            try:
+                ins, fc, total, ow, oh, fps = studio.build(proj, ov)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+            name = re.sub(r"[^\w\-]+", "-", str(proj.get("name") or "projet")).strip("-")[:40] or "projet"
+            out = os.path.join(self.cap.folder, "%s_studio_%s.mp4" % (time.strftime("%Y-%m-%d_%H-%M-%S"), name))
+            script = out + ".filtre.txt"
+            with open(script, "w", encoding="utf-8") as f:
+                f.write(fc)
+            enc, enc_name = self.encoder()
+            pipe = ["-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "pipe:0"] if ov else []
+            cmd = [self.cap.ffmpeg, "-hide_banner", "-y", "-loglevel", "error", "-stats", "-stats_period", "0.5"] + ins + pipe + \
+                  ["-filter_complex_script", script, "-map", "[vout]", "-map", "[aout]"] + enc + \
+                  ["-c:a", "aac", "-b:a", "192k", "-r", str(fps), "-t", "%.3f" % total, "-movflags", "+faststart", out]
+            print("  > Export Studio :", " ".join(cmd[1:]))
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NOWIN)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+            first = (proj.get("clips") or [{}])[0]
+            self.job = {"id": str(int(time.time() * 1000)), "proc": proc, "nopipe": not ov, "out": out, "src": self.cap.safe(first.get("file")) or "",
+                        "n": 0, "frames": int(d.get("frames") or 0), "t0": time.time(), "err": [], "enc": enc_name, "layout": [], "script": script,
+                        "studio": {"name": proj.get("name"), "id": proj.get("id")}}
+            threading.Thread(target=self._read_err, args=(self.job,), daemon=True).start()
+            return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out), "ow": ow, "oh": oh, "fps": fps, "total": total}
+
     def _read_err(self, job):
         for line in iter(job["proc"].stderr.readline, b""):
             t = line.decode("utf-8", "replace").strip()
@@ -118,6 +154,11 @@ class Exporter:
             pass
         if cancel:
             job["proc"].kill()
+            if job.get("script"):
+                try:
+                    os.remove(job["script"])
+                except OSError:
+                    pass
             try:
                 os.remove(job["out"])
             except OSError:
@@ -127,6 +168,11 @@ class Exporter:
             job["proc"].wait(600)
         except Exception:
             job["proc"].kill()
+        if job.get("script"):
+            try:
+                os.remove(job["script"])
+            except OSError:
+                pass
         ok = job["proc"].returncode == 0 and os.path.isfile(job["out"])
         if not ok:
             return {"ok": False, "error": "Export raté : " + (" / ".join(job["err"][-3:]) or "code %s" % job["proc"].returncode)}
@@ -137,6 +183,8 @@ class Exporter:
         except Exception:
             info = {}
         info.update(kind="montage", file=os.path.basename(job["out"]), source=os.path.basename(job["src"]), layout=job["layout"], tele=[])
+        if job.get("studio"):
+            info.update(car=job["studio"].get("name") or info.get("car"), project=job["studio"].get("id"), layoutTT=[], fmt=None)
         with open(base + ".json", "w", encoding="utf-8") as f:
             json.dump(info, f, ensure_ascii=False, separators=(",", ":"))
         self.cap.run(["-y", "-loglevel", "error", "-ss", "1", "-i", job["out"], "-frames:v", "1", "-vf", "scale=480:-2", base + ".jpg"], 30)
