@@ -1,5 +1,5 @@
 """RSIM-TOOLS - serveur local (127.0.0.1:8891, ce PC uniquement).
-Onglets : FFB (MOZA R12 V2, profils volant, Pit House, overlay en jeu), Graphismes (reglages auto des jeux),
+Onglets : FFB (MOZA R12 V2 : preréglages Pit House a importer, profils volant, overlay en jeu ; aucun reglage direct de la base), Graphismes (reglages auto des jeux),
 Assetto Corsa (graphismes, CSP, NeckFX, style de conduite), Montage (capture 1080p60+ native + telemetrie, export avec dashs).
 Logique et donnees reprises de RSIM Dash d125 (extraction FFB / graphismes) et de la capture video de RSIM Dash.
 Regle : on n'ecrit dans les fichiers d'un jeu que jeu ferme, avec une sauvegarde avant (voir optimize.py / acsuite.py / rigs.py)."""
@@ -20,7 +20,6 @@ import capture
 import devices
 import exporter
 import inputs
-import moza
 import optimize
 import pithouse
 import rigs
@@ -215,8 +214,7 @@ class State:
         self.ffbs["v"] = 0
         self.sims = None
         self.ac = acsuite.ACSuite(BASE, steam_games, self.frame, self.say, find_content_manager)
-        self.moza = moza.Moza(BASE)                       # SDK MOZA officiel (dossier moza_sdk/, hors depot)
-        self.rigs = rigs.Rigs(BASE, self.moza, self.ac, lambda g: g == "ACC" and "acc.exe" in telemetry.running_processes())
+        self.rigs = rigs.Rigs(BASE, None, self.ac, lambda g: g == "ACC" and "acc.exe" in telemetry.running_processes())
         self.cap = capture.Capture(BASE, self.link, self.link.frame, self.on_cap)
         self.exp = exporter.Exporter(self.cap)
         self.hk = inputs.Hotkeys(self.hotkey)
@@ -512,14 +510,10 @@ def make_handler(st):
                     d_ = data.get("do")
                     if d_ == "apply":
                         return self.send(200, st.rigs.apply(data.get("game"), data.get("cat")))
-                    if d_ == "read":
-                        return self.send(200, st.moza.read())
                     if d_ == "save":
                         return self.send(200, st.rigs.set_over(data.get("game"), data.get("cat"), data.get("vals") or {}))
                     if d_ == "reset":
                         return self.send(200, st.rigs.set_over(data.get("game"), data.get("cat"), None))
-                    if d_ == "sdk":
-                        return self.send(200, st.moza.pithouse_sdk())
                     return self.send(400, {"error": "action inconnue"})
                 if p == "/api/action":
                     act = str(data.get("action") or "")
@@ -560,9 +554,9 @@ def make_handler(st):
                         l.append({"name": str(data["name"])[:60], "layout": data.get("layout") or []})
                     save_json(f, l)
                     return self.send(200, l)
-                if p == "/api/open":                         # ouvre le dossier des videos dans l'explorateur
+                if p == "/api/open":                         # ouvre le dossier des videos (ou des preréglages Pit House) dans l'explorateur
                     if sys.platform == "win32":
-                        os.startfile(st.cap.photos if data.get("photos") else st.cap.folder)
+                        os.startfile(pithouse.out_dir() if data.get("pithouse") else st.cap.photos if data.get("photos") else st.cap.folder)
                     return self.send(200, {"ok": True})
                 return self.send(404, {"error": "introuvable"})
             except Exception as e:

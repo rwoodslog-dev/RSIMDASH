@@ -1,5 +1,5 @@
 # --- jamais dans le depot public ---
-# SDK MOZA (licence MOZA) : a copier a la main dans moza_sdk/
+# DLL (aucune n'est utilisee : pas de SDK MOZA)
 moza_sdk/
 *.dll
 # ffmpeg (110 Mo, telecharge par l'appli ou repris de C:\rsim-dash)

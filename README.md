@@ -5,7 +5,7 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 | Onglet | Contenu |
 |---|---|
 | **FFB** | Réglage MOZA R12 V2 par sensation, valeurs Pit House, réglages dans le jeu, presets, export `.mzpreset`, overlay FFB en jeu |
-| **Profils volant** | 1 clic par jeu et par catégorie : base MOZA en direct (SDK) et FFB du jeu (AC, ACC), ou la liste des valeurs à mettre à la main |
+| **Profils volant** | 1 clic par jeu et par catégorie : crée un préréglage Pit House (`.mzpreset` dans `Bureau\ffb-RSIM`, à importer) et règle le FFB du jeu (AC, ACC), sinon donne la liste des valeurs à mettre à la main |
 | **Graphismes** | Scan du PC, modes perf / équilibré / qualité / éco, aperçu, appliquer, restaurer (LMU + table `GAMES`) |
 | **Assetto Corsa** | Graphismes, CSP, NeckFX, FFB par style de conduite, touches, mods, sessions, sauvegarde |
 | **Montage** | Capture en qualité native (60 i/s minimum) avec la télémétrie de RSIM Dash, galerie, dashs RSIM incrustés, export MP4, photos |
@@ -14,7 +14,7 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 
 1. Copie le dossier où tu veux, par exemple `C:\rsim-tools`.
 2. Double-clique `build.bat`. Il fabrique `RSIM-TOOLS.exe` et met un raccourci sur le Bureau. Pour tester sans fabriquer l'exe, utilise `start.bat`.
-3. **SDK MOZA** : copie `MOZA_API_C.dll` et `MOZA_SDK.dll` (depuis `MOZA_SDK.zip`, dossier `SDK_CSharp/x64`) dans `moza_sdk\`. Pit House doit tourner.
+3. **Pit House** : RSIM-TOOLS ne règle jamais la base MOZA directement (pas de SDK). Il crée des préréglages `.mzpreset` dans `Bureau\ffb-RSIM`, que tu importes dans Pit House.
 4. **ffmpeg** : celui de `C:\rsim-dash\ffmpeg.exe` est repris tout seul. Sinon, va dans Montage > Réglages > Installer ffmpeg.
 5. Optionnel : pose `rsim.ico` à côté pour l'icône.
 
@@ -37,15 +37,15 @@ Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphis
 ## Règles
 
 - On écrit dans les fichiers d'un jeu **seulement jeu fermé**, avec une sauvegarde avant et une restauration possible.
-- Le dépôt ne contient **ni les DLL MOZA, ni ffmpeg, ni rien d'extrait des jeux, ni tes vidéos ou réglages** (voir `.gitignore`).
+- Le dépôt ne contient **ni ffmpeg, ni rien d'extrait des jeux, ni tes vidéos ou réglages** (voir `.gitignore`).
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `rsim_tools.py` | Lanceur : fenêtre, overlay FFB, processus SDK MOZA |
+| `rsim_tools.py` | Lanceur : fenêtre, overlay FFB |
 | `server.py` | Serveur local et toutes les routes |
-| `moza.py`, `pithouse.py`, `rigs.py` | Base MOZA, préréglages Pit House, profils volant |
+| `pithouse.py`, `rigs.py` | Préréglages Pit House (`.mzpreset`), profils volant |
 | `optimize.py`, `devices.py` | Réglages graphiques, scan du PC et des jeux |
 | `acsuite.py`, `inputs.py`, `telemetry.py` | Espace AC, touches clavier, jeu en cours ou non |
 | `capture.py`, `telelink.py`, `exporter.py` | Capture vidéo, télémétrie de RSIM Dash, export avec dashs |

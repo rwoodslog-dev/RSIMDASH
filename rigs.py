@@ -1,6 +1,7 @@
-"""RSIM - profils volant « 1 clic » : par JEU et par CATEGORIE de voiture.
-Un clic = 1) la base MOZA reglee en direct (SDK, moza.py)  2) les reglages FFB du jeu ecrits dans ses fichiers
-(si le jeu les garde dans un fichier lisible : Assetto Corsa, ACC) ; sinon la liste des valeurs a mettre a la main.
+"""RSIM-TOOLS - profils volant « 1 clic » : par JEU et par CATEGORIE de voiture.
+Un clic = 1) un preréglage Pit House (.mzpreset) cree dans Bureau/ffb-RSIM, a importer dans Pit House
+(aucun reglage direct de la base : pas de SDK MOZA)  2) les reglages FFB du jeu ecrits dans ses fichiers
+(si le jeu les garde dans un fichier lisible : Assetto Corsa, ACC, jeu ferme) ; sinon la liste des valeurs a mettre a la main.
 Les valeurs de depart viennent des guides MOZA / communaute (base neutre, filtres legers) et se reglent dans la page :
 tes modifications sont gardees dans rigs_profiles.json (jamais ecrasees par une mise a jour).
 """
@@ -10,6 +11,8 @@ import os
 import re
 import shutil
 import time
+
+import pithouse
 
 CATS = {
     "gt3": "GT3", "gt4": "GT4", "proto": "Proto / LMH", "formula": "F1 / monoplace", "vintage": "Vintage",
@@ -75,8 +78,8 @@ def _gdoc():
 
 
 class Rigs:
-    def __init__(self, base, moza, ac=None, running_fn=None):
-        self.base, self.moza, self.ac, self.running = base, moza, ac, running_fn
+    def __init__(self, base, moza=None, ac=None, running_fn=None):
+        self.base, self.ac, self.running = base, ac, running_fn
         self.file = os.path.join(base, "rigs_profiles.json")
         try:
             self.user = json.load(open(self.file, encoding="utf-8"))
@@ -125,7 +128,11 @@ class Rigs:
         for g, cats in GAMES.items():
             for c in cats:
                 prof["%s|%s" % (g, c)] = {"base": self.profile(g, c), "game": self.game_plan(g, c), "custom": "%s|%s" % (g, c) in self.user["over"]}
-        return {"cats": CATS, "games": GAMES, "profiles": prof, "moza": self.moza.status(), "last": self.last}
+        try:
+            ph = {"dirs": pithouse.dirs(), "out": pithouse.out_dir()}
+        except Exception as e:
+            ph = {"dirs": [], "out": "", "error": str(e)}
+        return {"cats": CATS, "games": GAMES, "profiles": prof, "pithouse": ph, "last": self.last}
 
     def set_over(self, game, cat, vals):
         k = "%s|%s" % (game, cat)
@@ -142,11 +149,16 @@ class Rigs:
         if game not in GAMES or cat not in GAMES[game]:
             return {"ok": False, "error": "Profil inconnu"}
         rep = {"game": game, "cat": cat, "name": "%s · %s" % (game, CATS[cat])}
-        rep["moza"] = self.moza.apply(self.profile(game, cat))
+        p = self.profile(game, cat)
+        try:
+            rep["pithouse"] = pithouse.export("RSIM %s %s" % (game, CATS[cat].replace("/", "-")), pithouse_params(p), game)
+        except Exception as e:
+            rep["pithouse"] = {"ok": False, "error": str(e)}
+        rep["pithouse"]["manual"] = [("Sensibilité route", str(p.get("road")))]   # pas dans le fichier Pit House : a regler dans Pit House
         rep["ingame"] = self.apply_game(game, cat)
         self.last = self.user["last"] = {"game": game, "cat": cat, "at": int(time.time())}
         self._save()
-        rep["ok"] = bool(rep["moza"].get("ok")) and rep["ingame"].get("ok", True)
+        rep["ok"] = bool(rep["pithouse"].get("ok")) and rep["ingame"].get("ok", True)
         return rep
 
     def apply_game(self, game, cat):
@@ -188,3 +200,19 @@ class Rigs:
         with open(f, "wb") as fh:                             # meme encodage que le fichier d'origine (ACC : UTF-16 avec BOM)
             fh.write(b"\xff\xfe" + txt.encode("utf-16-le") if enc == "utf-16" else txt.encode("utf-16-le") if enc == "utf-16-le" else txt.encode("utf-8"))
         return {"ok": True, "file": "controls.json", "devices": n, "backup": bk}
+
+
+def pithouse_params(p):
+    """Profil RSIM -> cles du preréglage Pit House (memes conventions que l'export de la page Reglage FFB).
+    Pit House stocke la moitie de l'angle ; egaliseur : 7,5 / 13 / 22,5 / 39 / 55 Hz -> equalizerGain1-5, 100 Hz -> equalizerAmp100."""
+    out = {"maximumSteeringAngle": p["angle"] / 2, "maximumGameSteeringAngle": (p.get("gameAngle") or p["angle"]) / 2,
+           "gameForceFeedbackStrength": p["ffb"], "maximumTorque": p["torque"], "maximumSteeringSpeed": p["speed"],
+           "mechanicalDamper": p["damper"], "mechanicalFriction": p["friction"], "naturalInertiaV2": p["inertia"],
+           "mechanicalSpringStrength": p.get("spring", 0), "speedDependentDamping": p["sdamp"], "initialSpeedDependentDamping": p["sdampStart"],
+           "gameForceFeedbackReversal": False, "safeDrivingEnabled": True}
+    eq = p.get("eq") or []
+    for i in range(min(5, len(eq))):
+        out["equalizerGain%d" % (i + 1)] = eq[i]
+    if len(eq) > 5:
+        out["equalizerAmp100"] = eq[5]
+    return out

@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <title>RSIM · Profils volant</title>
 <style>
-  /* Profils volant 1 clic : jeu + categorie -> base MOZA reglee en direct (SDK) + reglages FFB du jeu */
+  /* Profils volant 1 clic : jeu + categorie -> preréglage Pit House (.mzpreset a importer) + reglages FFB du jeu */
   :root { --bg:#0E0F12; --p:#17191E; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --acc:#E10600; --ok:#2fd06b; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; background:var(--bg); color:var(--t); font:15px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
@@ -45,11 +45,11 @@
 <body>
 <main>
   <div class="top"><a href="index.html">‹ Accueil</a><h2>Profils volant</h2></div>
-  <div class="sdk" id="sdk"><i></i><span id="sdkT">…</span><button class="chip" id="rec" title="Ferme Pit House et le relance en mode SDK">Reconnecter</button><button class="chip" id="read">Lire la base</button></div>
+  <div class="sdk" id="sdk"><i></i><span id="sdkT">…</span><button class="chip" id="opn" title="Ouvre le dossier des preréglages créés">Ouvrir le dossier</button></div>
   <div class="chips" id="games"></div>
   <div class="grid" id="cats"></div>
   <div class="rep" id="rep"></div>
-  <div class="mut">Un clic : la base MOZA est réglée en direct (Pit House doit être ouvert) et les réglages FFB du jeu sont écrits dans ses fichiers quand c'est possible (Assetto Corsa, ACC — jeu fermé). Pour les autres jeux, les valeurs à mettre s'affichent. ✎ pour ajuster un profil : tes valeurs sont gardées.</div>
+  <div class="mut">Un clic : un preréglage Pit House est créé dans Bureau\ffb-RSIM (à importer dans Pit House) et les réglages FFB du jeu sont écrits dans ses fichiers quand c'est possible (Assetto Corsa, ACC — jeu fermé, sauvegarde avant). La base MOZA n'est jamais réglée directement. Pour les autres jeux, les valeurs à mettre s'affichent. ✎ pour ajuster un profil : tes valeurs sont gardées.</div>
 </main>
 <div class="dlg" id="dlg"><div class="in" id="dlgIn"></div></div>
 <script src="api.js"></script>
@@ -63,19 +63,15 @@ const FIELDS = [["angle", "Angle Pit House", 90, 2000, 10, "°"], ["gameAngle", 
   ["inertia", "Inertie", 100, 500, 5, ""], ["sdamp", "Amort. selon vitesse", 0, 100, 1, ""], ["sdampStart", "… à partir de", 0, 400, 5, "km/h"], ["spring", "Ressort", 0, 100, 1, ""]];
 const EQ = ["7,5 Hz", "13 Hz", "22,5 Hz", "39 Hz", "55 Hz", "100 Hz"];
 
-setInterval(async () => {                          /* le SDK se connecte en fond : on rafraichit le voyant */
-  if (!D || (D.moza && D.moza.ready) || document.hidden) return;
-  try { const r = await (await fetch("api/rigs", { cache: "no-store" })).json(); if (r && r.moza) { D.moza = r.moza; sdk(r.moza); } } catch (e) {}
-}, 4000);
 async function load() {
   try { D = await (await fetch("api/rigs", { cache: "no-store" })).json(); } catch (e) { D = null; }
-  if (!D) { $("sdkT").textContent = "PC injoignable (RSIM fermé ?)"; return; }
+  if (!D) { $("sdkT").textContent = "RSIM-TOOLS injoignable"; return; }
   if (!D.games[G]) G = Object.keys(D.games)[0];
-  sdk(D.moza); paint();
+  sdk(D.pithouse || {}); paint();
 }
-function sdk(m, extra) {
-  const el = $("sdk"); el.className = "sdk " + (m.ready ? "on" : m.sdk ? "" : "bad");
-  $("sdkT").textContent = extra || (!m.sdk ? "SDK MOZA absent sur le PC (dossier moza_sdk)" : m.ready ? "Base MOZA connectée (SDK)" : m.busy ? "Connexion au SDK MOZA… (Pit House peut mettre jusqu'à 60 s)" : m.error || "SDK MOZA prêt — Pit House doit être ouvert");
+function sdk(ph) {
+  const el = $("sdk"); el.className = "sdk " + ((ph.dirs || []).length ? "on" : "");
+  $("sdkT").textContent = "Preréglages créés dans : " + (ph.out || "Bureau\\ffb-RSIM") + ((ph.dirs || []).length ? " · Pit House trouvé" : " · dossier Pit House introuvable (installe / lance Pit House une fois)");
 }
 function paint() {
   $("games").innerHTML = Object.keys(D.games).map(g => `<button class="chip ${g === G ? "on" : ""}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
@@ -84,14 +80,15 @@ function paint() {
     return `<div class="cat ${L.game === G && L.cat === c ? "last" : ""}"><button class="ed" data-ed="${c}" title="Ajuster">✎</button><b>${esc(D.cats[c])}</b>
       <small>${b.gameAngle}° · couple ${b.torque} % · amort. ${b.damper}</small>${P.custom ? '<span class="cu">● réglé par toi</span>' : ""}
       <small>${P.game.auto ? "Jeu : réglé automatiquement" : "Jeu : valeurs à recopier"}</small>
-      <button class="go" data-go="${c}">Charger</button></div>`; }).join("");
+      <button class="go" data-go="${c}">Créer le preréglage</button></div>`; }).join("");
 }
 async function go(c) {
   const rep = $("rep"); rep.className = "rep on"; rep.innerHTML = `<h3>${esc(G)} · ${esc(D.cats[c])}</h3><div class="mut">Réglage en cours…</div>`;
   const r = await post({ do: "apply", game: G, cat: c });
-  const m = r.moza || {}, ig = r.ingame || {};
+  const m = r.pithouse || {}, ig = r.ingame || {};
   let h = `<h3>${r.ok ? '<span class="ok">✓</span>' : '<span class="ko">!</span>'} ${esc(G)} · ${esc(D.cats[c])}</h3>`;
-  h += m.ok ? `<div class="ok">Base MOZA réglée (${(m.done || []).length} réglages).</div>` : `<div class="ko">Base MOZA : ${esc(m.error || (m.bad || []).join(", ") || "erreur")}</div>`;
+  h += m.ok ? `<div class="ok">Preréglage Pit House créé : ${esc(m.file)} (dans ${esc(m.folder)}). Importe-le dans Pit House (import de préréglage).</div>` : `<div class="ko">Preréglage Pit House : ${esc(m.error || "erreur")}</div>`;
+  if (m.manual && m.manual.length) h += `<div class="mut" style="margin-top:6px">Dans Pit House, règle aussi :</div><table>${m.manual.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
   if (ig.file) h += ig.ok ? `<div class="ok">${esc(G)} : ${esc(ig.file)} mis à jour.</div>` : "";
   if (ig.error) h += `<div class="ko">${esc(ig.error)}</div>`;
   if (ig.manual && ig.manual.length) h += `<div class="mut" style="margin-top:8px">Dans le jeu, mets :</div><table>${ig.manual.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>`;
@@ -100,7 +97,7 @@ async function go(c) {
 }
 function edit(c) {
   const P = D.profiles[G + "|" + c], b = JSON.parse(JSON.stringify(P.base));
-  $("dlgIn").innerHTML = `<h3>${esc(G)} · ${esc(D.cats[c])}</h3><div class="mut">Base MOZA (envoyée par le SDK)</div>
+  $("dlgIn").innerHTML = `<h3>${esc(G)} · ${esc(D.cats[c])}</h3><div class="mut">Preréglage Pit House (fichier créé au clic sur « Créer »)</div>
     ${FIELDS.map(([k, n, lo, hi, st, u]) => `<div class="row"><span>${n}</span><input type="range" min="${lo}" max="${hi}" step="${st}" value="${b[k]}" data-k="${k}"><output>${b[k]}${u}</output></div>`).join("")}
     <div class="mut" style="margin-top:10px">Égaliseur (100 = neutre)</div>
     ${EQ.map((n, i) => `<div class="row"><span>${n}</span><input type="range" min="0" max="${i === 5 ? 100 : 300}" step="5" value="${b.eq[i]}" data-eq="${i}"><output>${b.eq[i]}</output></div>`).join("")}
@@ -118,10 +115,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.g) { G = t.dataset.g; localStorage.setItem("rsimRigGame", G); paint(); }
   else if (t.dataset.go) go(t.dataset.go);
   else if (t.dataset.ed) edit(t.dataset.ed);
-  else if (t.id === "rec") { $("sdkT").textContent = "Pit House relancé en mode SDK, connexion à la base (jusqu'à 60 s, Pit House est long à démarrer)…"; const r = await post({ do: "sdk" }); if (D) D.moza = r; sdk(r); }
-  else if (t.id === "read") { $("sdkT").textContent = "Lecture de la base…"; const r = await post({ do: "read" });
-    if (!r.ok) return sdk({ sdk: true, ready: false, error: r.error }, "Base : " + r.error);
-    const v = r.values; sdk({ sdk: true, ready: true }, `Base : ${v.angle}° (jeu ${v.gameAngle}°) · FFB ${v.ffb} % · couple ${v.torque} % · amort. ${v.damper} · friction ${v.friction} · inertie ${v.inertia}`); }
+  else if (t.id === "opn") fetch("api/open", { method: "POST", body: JSON.stringify({ pithouse: true }) });
 });
 load();
 </script>

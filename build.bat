@@ -1,5 +1,5 @@
 @echo off
-rem Fabrique "RSIM-TOOLS.exe" (une seule appli : FFB, graphismes, Assetto Corsa, montage video)
+rem Fabrique "RSIM-TOOLS.exe" (une seule appli : preréglages Pit House, graphismes, Assetto Corsa, montage video)
 cd /d "%~dp0"
 where python >NUL 2>&1
 if errorlevel 1 (
@@ -15,7 +15,7 @@ echo Fabrication de RSIM-TOOLS.exe (1-2 min)...
 python -m PyInstaller --noconfirm --onefile --windowed --name "RSIM-TOOLS" %ICON% ^
   --hidden-import webview.platforms.edgechromium --collect-all webview ^
   --hidden-import server --hidden-import acsuite --hidden-import capture --hidden-import devices --hidden-import exporter ^
-  --hidden-import inputs --hidden-import moza --hidden-import optimize --hidden-import pithouse --hidden-import rigs ^
+  --hidden-import inputs --hidden-import optimize --hidden-import pithouse --hidden-import rigs ^
   --hidden-import telelink --hidden-import telemetry --hidden-import winreg --hidden-import zipfile --hidden-import uuid ^
   --hidden-import unicodedata --hidden-import tempfile --hidden-import configparser --hidden-import xml.etree.ElementTree ^
   rsim_tools.py

@@ -1,6 +1,7 @@
-"""RSIM-TOOLS - appli PC : FFB MOZA, graphismes des jeux, Assetto Corsa, montage video.
+"""RSIM-TOOLS - appli PC : preréglages Pit House (FFB MOZA), graphismes des jeux, Assetto Corsa, montage video.
 Lance le serveur local (127.0.0.1:8891) et l'affiche dans sa propre fenetre (pywebview / WebView2).
 Overlay FFB en jeu : fenetre transparente par-dessus le jeu (reprise de RSIM Dash d125), invisible dans les videos.
+Pas de SDK MOZA : la base se regle uniquement par les preréglages Pit House (.mzpreset) a importer.
 Les .py et le dossier web poses a cote de l'exe passent avant ceux integres : une mise a jour = remplacer les fichiers."""
 import os
 import sys
@@ -50,17 +51,13 @@ def win_icon(title):
 
 
 def main():
-    if "--moza-worker" in sys.argv:        # processus SDK MOZA (lance par moza.py, sans fenetre)
-        import moza
-        moza.worker_main(sys.argv[sys.argv.index("--moza-worker") + 1])
-        return
     try:
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("RSIM.Tools")
     except Exception:
         pass
     import server                          # import explicite = PyInstaller embarque tout
-    import acsuite, capture, devices, exporter, inputs, moza, optimize, pithouse, rigs, telelink, telemetry  # noqa: F401
+    import acsuite, capture, devices, exporter, inputs, optimize, pithouse, rigs, telelink, telemetry  # noqa: F401
     deja = running()
     try:
         import webview
