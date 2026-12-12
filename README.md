@@ -1,0 +1,52 @@
+# RSIM-TOOLS
+
+Appli PC (Windows) pour le sim racing. Elle reprend les réglages FFB et graphismes de RSIM Dash d125, ainsi que la capture vidéo de RSIM Dash.
+
+| Onglet | Contenu |
+|---|---|
+| **FFB** | Réglage MOZA R12 V2 par sensation, valeurs Pit House, réglages dans le jeu, presets, export `.mzpreset`, overlay FFB en jeu |
+| **Profils volant** | 1 clic par jeu et par catégorie : base MOZA en direct (SDK) et FFB du jeu (AC, ACC), ou la liste des valeurs à mettre à la main |
+| **Graphismes** | Scan du PC, modes perf / équilibré / qualité / éco, aperçu, appliquer, restaurer (LMU + table `GAMES`) |
+| **Assetto Corsa** | Graphismes, CSP, NeckFX, FFB par style de conduite, touches, mods, sessions, sauvegarde |
+| **Montage** | Capture en qualité native (60 i/s minimum) avec la télémétrie de RSIM Dash, galerie, dashs RSIM incrustés, export MP4, photos |
+
+## Installer
+
+1. Copie le dossier où tu veux, par exemple `C:\rsim-tools`.
+2. Double-clique `build.bat`. Il fabrique `RSIM-TOOLS.exe` et met un raccourci sur le Bureau. Pour tester sans fabriquer l'exe, utilise `start.bat`.
+3. **SDK MOZA** : copie `MOZA_API_C.dll` et `MOZA_SDK.dll` (depuis `MOZA_SDK.zip`, dossier `SDK_CSharp/x64`) dans `moza_sdk\`. Pit House doit tourner.
+4. **ffmpeg** : celui de `C:\rsim-dash\ffmpeg.exe` est repris tout seul. Sinon, va dans Montage > Réglages > Installer ffmpeg.
+5. Optionnel : pose `rsim.ico` à côté pour l'icône.
+
+## Lien avec RSIM Dash (télémétrie des vidéos)
+
+- RSIM Dash (port 8890) garde 10 min de télémétrie compacte à 60 Hz. Elle contient le chrono de la spéciale ou du tour en cours, le rapport, l'angle du volant, la vitesse, le TC, l'ABS, l'accélérateur, le frein et l'embrayage.
+- RSIM-TOOLS (port 8891) la recopie toutes les 2 s et la cale sur chaque vidéo, dans le `.json` à côté du `.mp4`.
+- Les dashs et leur dessin viennent de RSIM Dash : il doit être lancé pour placer des dashs et exporter.
+- Les vidéos de `C:\rsim-dash\videos` apparaissent aussi dans la galerie (en lecture seule).
+
+## Raccourcis capture (différents de RSIM Dash)
+
+| Action | Raccourci |
+|---|---|
+| Enregistrer / arrêter | `CTRL+ALT+F9` |
+| Clip du replay | `CTRL+ALT+F10` |
+| Photo | `CTRL+ALT+F11` |
+| Replay on / off | `CTRL+ALT+F12` |
+
+## Règles
+
+- On écrit dans les fichiers d'un jeu **seulement jeu fermé**, avec une sauvegarde avant et une restauration possible.
+- Le dépôt ne contient **ni les DLL MOZA, ni ffmpeg, ni rien d'extrait des jeux, ni tes vidéos ou réglages** (voir `.gitignore`).
+
+## Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `rsim_tools.py` | Lanceur : fenêtre, overlay FFB, processus SDK MOZA |
+| `server.py` | Serveur local et toutes les routes |
+| `moza.py`, `pithouse.py`, `rigs.py` | Base MOZA, préréglages Pit House, profils volant |
+| `optimize.py`, `devices.py` | Réglages graphiques, scan du PC et des jeux |
+| `acsuite.py`, `inputs.py`, `telemetry.py` | Espace AC, touches clavier, jeu en cours ou non |
+| `capture.py`, `telelink.py`, `exporter.py` | Capture vidéo, télémétrie de RSIM Dash, export avec dashs |
+| `web/` | Pages : `index`, `ffb`, `volant`, `graphisme`, `ac`, `montage`, `render` |

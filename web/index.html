@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSIM-TOOLS</title>
+<style>
+  :root { --bg:#0E0F12; --p:#17191E; --p2:#121318; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --a:#E10600; --g:#2FD06B; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--t); font-family:"Segoe UI", Roboto, Arial, sans-serif; }
+  body { display:flex; flex-direction:column; }
+  nav { display:flex; align-items:center; gap:6px; padding:8px 12px; background:var(--p2); border-bottom:1px solid var(--b); }
+  nav .logo { font-weight:900; letter-spacing:.5px; margin-right:14px; font-size:17px; }
+  nav .logo b { color:var(--a); }
+  nav button { background:transparent; color:var(--m); border:1px solid transparent; border-radius:10px; padding:9px 16px; font:600 14px inherit; cursor:pointer; }
+  nav button:hover { color:var(--t); background:var(--p); }
+  nav button.on { color:#fff; background:var(--a); }
+  nav .st { margin-left:auto; display:flex; gap:10px; font-size:12px; color:var(--m); align-items:center; }
+  nav .dot { width:9px; height:9px; border-radius:50%; background:#555; display:inline-block; margin-right:5px; vertical-align:middle; }
+  nav .dot.ok { background:var(--g); } nav .dot.warn { background:#ffb020; } nav .dot.rec { background:var(--a); animation:bl 1s infinite; }
+  @keyframes bl { 50% { opacity:.3; } }
+  iframe { flex:1; border:0; width:100%; background:var(--bg); }
+</style>
+</head>
+<body>
+<nav>
+  <div class="logo">RSIM<b>-TOOLS</b></div>
+  <button data-p="ffb.html">FFB</button>
+  <button data-p="volant.html">Profils volant</button>
+  <button data-p="graphisme.html">Graphismes</button>
+  <button data-p="ac.html">Assetto Corsa</button>
+  <button data-p="montage.html">Montage</button>
+  <div class="st"><span id="sLink"><i class="dot"></i>RSIM Dash</span><span id="sRec"></span></div>
+</nav>
+<iframe id="fr" title="page"></iframe>
+<script>
+"use strict";
+const fr = document.getElementById("fr"), btns = [...document.querySelectorAll("nav button")];
+function go(p) {
+  btns.forEach(b => b.classList.toggle("on", b.dataset.p === p));
+  if (!fr.src.endsWith("/" + p)) fr.src = p;
+  try { localStorage.setItem("rsimToolsTab", p); } catch (e) {}
+}
+btns.forEach(b => b.onclick = () => go(b.dataset.p));
+let start = "ffb.html"; try { start = localStorage.getItem("rsimToolsTab") || start; } catch (e) {}
+go(btns.some(b => b.dataset.p === start) ? start : "ffb.html");
+async function poll() {
+  try {
+    const j = await (await fetch("api/capture", { cache: "no-store" })).json(), L = j.link || {};
+    const s = document.getElementById("sLink");
+    s.innerHTML = `<i class="dot ${L.connected ? "ok" : L.online ? "warn" : ""}"></i>` +
+      (L.connected ? "RSIM Dash · " + (L.meta && L.meta.game || "jeu") : L.online ? (L.versionOk === false ? "RSIM Dash à mettre à jour" : "RSIM Dash · pas de jeu") : "RSIM Dash fermé");
+    const r = document.getElementById("sRec"), t = Math.round(j.recFor || 0);
+    r.innerHTML = j.recording ? `<i class="dot rec"></i>REC ${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}` : j.buffering ? `<i class="dot ok"></i>Replay ${j.bufferSec}s` : "";
+  } catch (e) {}
+}
+poll(); setInterval(poll, 1500);
+</script>
+</body>
+</html>

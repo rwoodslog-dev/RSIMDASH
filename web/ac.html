@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E0F12">
+<link rel="icon" href="icon-192.png">
+<title>RSIM · Assetto Corsa</title>
+<style>
+  /* RSIM · espace Assetto Corsa (Content Manager + Custom Shaders Patch) */
+  :root { --bg:#0E0F12; --p:#17191E; --p2:#121318; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --acc:#E10600; --ok:#2FD06B; --warn:#F5A623; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--t); font:15px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+  a { color:inherit; text-decoration:none; } button, select, input { font:inherit; color:inherit; }
+  .app { display:flex; min-height:100vh; }
+  nav { display:none; }
+  main { flex:1; min-width:0; max-width:1120px; margin:0 auto; padding:calc(14px + env(safe-area-inset-top)) 16px 60px; display:flex; flex-direction:column; gap:14px; }
+  .top { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .back { color:var(--m); font-size:14px; min-height:40px; display:flex; align-items:center; }
+  .logo { font:italic 900 26px/1 "Segoe UI", Roboto, sans-serif; } .logo b { color:var(--acc); }
+  .pill { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; padding:5px 11px; border-radius:999px; background:#2FD06B1A; color:var(--ok); }
+  .pill.w { background:#F5A6231A; color:var(--warn); } .pill.n { background:#ffffff10; color:var(--m); }
+  .pill i { width:7px; height:7px; border-radius:50%; background:currentColor; }
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 16px; border-radius:10px; border:1px solid #3A3F48; background:transparent; font-weight:600; font-size:14px; cursor:pointer; }
+  .btn.pri { background:var(--acc); border-color:var(--acc); color:#fff; } .btn:disabled { opacity:.45; cursor:default; } .btn.sm { min-height:36px; padding:0 12px; font-size:13px; }
+  .sp { flex:1; } .pc { display:none; }
+  .strip { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+  .strip div { background:var(--p); border:1px solid var(--b); border-radius:12px; padding:10px 12px; }
+  .strip small { display:block; font-size:12px; color:var(--m); } .strip b { font-size:14px; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
+  .tabs button { flex:none; min-height:40px; padding:0 14px; border-radius:10px; border:1px solid var(--b); background:#1D2026; font-weight:600; font-size:13.5px; cursor:pointer; color:#C9CDD3; }
+  .tabs button.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .card { background:var(--p); border:1px solid var(--b); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .card h2 { margin:0; font:700 19px/1.2 "Segoe UI", Roboto, sans-serif; display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .card h2 small { font-size:12.5px; font-weight:400; color:var(--m); }
+  .mut { color:var(--m); font-size:13px; } .ok { color:var(--ok); font-weight:600; } .err { color:#ff6b5a; font-weight:600; } .wr { color:var(--warn); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { min-height:40px; padding:0 14px; border-radius:10px; border:1px solid var(--b); background:#1D2026; font-weight:600; font-size:14px; cursor:pointer; color:#C9CDD3; }
+  .chip.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .chip small { display:block; font-weight:400; font-size:11.5px; opacity:.8; }
+  .grid { display:grid; gap:14px; } .hub { display:grid; gap:14px; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:var(--m); font-weight:600; padding:4px 6px; } td { padding:7px 6px; border-top:1px solid #22252B; }
+  td.ch { color:var(--warn); font-weight:700; } td.n { color:var(--m); }
+  .sw { width:56px; height:32px; border-radius:999px; border:0; background:#3A3F48; position:relative; cursor:pointer; flex:none; }
+  .sw::after { content:""; position:absolute; left:4px; top:4px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
+  .sw.on { background:var(--acc); } .sw.on::after { left:28px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:40px; font-size:14px; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  .rng { display:flex; flex-direction:column; gap:4px; font-size:13px; } .rng div { display:flex; justify-content:space-between; } .rng span { color:var(--m); }
+  .cols3 { display:grid; gap:14px; }
+  .ph { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 0; border-top:1px solid #22252B; font-size:13.5px; }
+  .ph b { font-weight:600; } .ph .k { color:var(--m); text-align:right; font-size:12.5px; white-space:nowrap; }
+  .ph .k em { font-style:normal; color:var(--t); background:#1D2026; border:1px solid var(--b); border-radius:6px; padding:1px 6px; margin-left:4px; }
+  .ph.absent { opacity:.45; } .ph button { border:0; background:none; color:var(--m); cursor:pointer; font-size:12px; padding:2px 4px; }
+  .cats { column-gap:14px; } .cat { break-inside:avoid; margin-bottom:14px; }
+  .list .it { display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid #22252B; font-size:14px; }
+  .list .it span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .styl { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+  .styl button { text-align:left; background:#1D2026; border:1px solid var(--b); border-radius:12px; padding:10px 12px; cursor:pointer; font-size:12.5px; color:var(--m); }
+  .styl button b { display:block; color:var(--t); font-size:15px; } .styl button.on { border-color:var(--acc); background:#1C1416; }
+  .tile { cursor:pointer; } .tile:active { transform:scale(.99); }
+  #msg { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); background:#1D2026; border:1px solid var(--b); border-radius:12px; padding:12px 16px; font-size:14px; max-width:92vw; display:none; z-index:9; }
+  section[data-s] { display:none; flex-direction:column; gap:14px; } section[data-s].on { display:flex; }
+  @media (min-width:700px) { .strip { grid-template-columns:repeat(4, minmax(0,1fr)); } .styl { grid-template-columns:repeat(4, minmax(0,1fr)); } .cats { column-count:2; } }
+  @media (min-width:1000px) {
+    nav { display:flex; flex-direction:column; gap:4px; width:236px; flex:none; background:var(--p2); border-right:1px solid var(--b); padding:22px 14px; position:sticky; top:0; height:100vh; }
+    nav a { display:flex; align-items:center; gap:12px; min-height:44px; padding:0 12px; border-radius:10px; font-weight:600; font-size:14px; border-left:3px solid transparent; cursor:pointer; }
+    nav a.on { background:#1C1416; border-left-color:var(--acc); }
+    nav svg { width:20px; height:20px; fill:none; stroke:#F2F3F5; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } nav svg .r { stroke:var(--acc); }
+    .tabs, .top .logo, .top .back { display:none; } .pc { display:inline-flex; }
+    .hub { grid-template-columns:1.15fr 1fr 1fr; } .cols3 { grid-template-columns:repeat(3, minmax(0,1fr)); } .cats { column-count:3; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="nav">
+    <a href="index.html" style="color:var(--m);font-weight:400;min-height:30px">‹ Retour RSIM</a>
+    <div class="logo" style="padding:0 10px 2px">ASSETTO <b>CORSA</b></div>
+    <div style="padding:0 10px 14px" id="navPill"></div>
+  </nav>
+  <main>
+    <div class="top">
+      <a class="back" href="index.html">‹ Retour</a>
+      <div class="logo" style="font-size:22px">ASSETTO <b>CORSA</b></div>
+      <span id="pill" class="pc"></span>
+      <div class="sp"></div>
+      <button class="btn pc" id="bBk">Sauvegarder ma config</button>
+      <button class="btn pri" id="bLaunch">▶ Lancer AC</button>
+    </div>
+    <div class="strip" id="strip"></div>
+    <div class="tabs" id="tabs"></div>
+
+    <section data-s="home">
+      <div class="hub" id="hub"></div>
+    </section>
+
+    <section data-s="gfx">
+      <div class="card"><h2>Mode graphique <small id="gpu"></small></h2><div class="chips" id="gModes"></div><div class="mut" id="gDesc"></div></div>
+      <div class="cols3" style="grid-template-columns:none">
+        <div class="card"><h2>Ce qui change dans le jeu <small>video.ini · actuel → RSIM</small></h2><div id="gPlan" class="mut">…</div>
+          <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="gApply">✓ Appliquer</button><span class="mut">Jeu fermé. Sauvegarde automatique avant chaque changement.</span></div></div>
+        <div class="card"><h2>Custom Shaders Patch <small>à régler dans CM › Réglages › Custom Shaders Patch</small></h2><div id="gCsp"></div></div>
+      </div>
+    </section>
+
+    <section data-s="neck">
+      <div class="card">
+        <div class="row"><h2 style="margin:0">NeckFX <small>mouvements de tête du pilote (CSP)</small></h2><button class="sw" id="nSw" aria-label="NeckFX on / off"></button></div>
+        <div class="mut" id="nInfo"></div>
+        <div class="chips" id="nPre"></div>
+        <div class="rng"><div>Intensité globale <span id="nMulT"></span></div><input type="range" id="nMul" min="30" max="180" step="5"></div>
+        <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="nApply">✓ Appliquer</button>
+          <span class="mut">En roulant : « tom neck drift », « tom neck léger », « tom neck off »…</span></div>
+      </div>
+    </section>
+
+    <section data-s="ffb">
+      <div class="card"><h2>Style de conduite <small id="fLock"></small></h2><div class="styl" id="fStyles"></div>
+        <div class="mut">Mets la même rotation dans Pit House que dans AC (900° conseillé) : AC tourne alors le volant exactement comme la voiture. La rotation affichée est celle de la vraie voiture du style.</div></div>
+      <div class="card"><h2>Réglages <small>controls.ini · seulement ce que ton fichier contient déjà</small></h2>
+        <div class="cols3" id="fSl"></div>
+        <div id="fPlan" class="mut"></div>
+        <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="fApply">✓ Écrire dans AC</button><button class="btn" id="fReset">Valeurs du style</button><span class="mut">Jeu fermé.</span></div></div>
+    </section>
+
+    <section data-s="keys">
+      <div class="card">
+        <h2>Touches &amp; voix <small id="kSum"></small></h2>
+        <div class="mut">RSIM donne une touche libre (F13 à F24, absentes de ton clavier : zéro conflit) à chaque commande du jeu qui n'en a pas, sans toucher à tes boutons du volant. L'ingénieur passe en <b style="color:#fff">mode Assetto Corsa</b> dès que le jeu tourne : dis « tom » + la phrase, ou « tom play » puis juste la phrase.</div>
+        <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="kAssign">Assigner automatiquement</button>
+          <label class="row" style="min-height:0;gap:8px"><input type="checkbox" id="kVoice" style="width:20px;height:20px;accent-color:var(--acc)"> Commandes vocales en jeu</label>
+          <button class="btn sm" id="kPrint">Imprimer la liste</button></div>
+        <div class="mut">(CSP) = demande Custom Shaders Patch et une voiture qui a la fonction. Grisé = commande absente de ton controls.ini : ouvre une fois CM › Réglages › Assetto Corsa › Commandes, puis « Assigner ».</div>
+      </div>
+      <div class="cats" id="kList"></div>
+    </section>
+
+    <section data-s="mods">
+      <div class="card"><h2>Mods installés <small id="mSum"></small></h2><div class="mut">Voitures et circuits hors Kunos dans ton dossier content.</div>
+        <div class="list" id="mList"></div></div>
+      <div class="card"><h2>Archives dans Téléchargements <small>.zip · .7z/.rar avec 7-Zip</small></h2>
+        <div class="mut">RSIM trouve les voitures et circuits dans l'archive et les copie au bon endroit. Les extensions (CSP, Sol, Pure…) s'installent par Content Manager.</div>
+        <div class="list" id="mDl"><div class="mut">Recherche…</div></div></div>
+    </section>
+
+    <section data-s="sess">
+      <div class="card"><h2>Sessions rapides <small>1 clic, sans passer par CM</small></h2>
+        <div class="mut" id="sLast"></div>
+        <div class="row" style="justify-content:flex-start;flex-wrap:wrap"><button class="btn pri" id="sSave">+ Garder ma dernière session</button></div>
+        <div class="list" id="sList"></div></div>
+    </section>
+
+    <section data-s="bk">
+      <div class="card"><h2>Sauvegarde complète <small>Documents\Assetto Corsa\cfg + liste des mods</small></h2>
+        <div class="mut">Tous tes réglages AC, CM et CSP dans un zip RSIM. Après une réinstallation : « Restaurer » remet tout, et la liste des mods manquants s'affiche.</div>
+        <div class="row" style="justify-content:flex-start"><button class="btn pri" id="bNow">Sauvegarder maintenant</button></div>
+        <div class="list" id="bList"></div></div>
+      <div class="card"><h2>Retour arrière <small>avant chaque changement RSIM</small></h2><div class="list" id="uList"></div></div>
+    </section>
+  </main>
+</div>
+<div id="msg"></div>
+<script src="api.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const IC = {
+  home: '<path d="M3 11l9-8 9 8v10H3z"/><path class="r" d="M10 21v-6h4v6"/>',
+  gfx: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path class="r" d="M7 13l3-4 3 3 4-5"/>',
+  neck: '<circle cx="12" cy="7" r="4"/><path d="M8 21v-4a4 4 0 0 1 8 0v4"/><path class="r" d="M3 9c0-3 2-5 4-6M21 9c0-3-2-5-4-6"/>',
+  ffb: '<circle cx="12" cy="12" r="9"/><path d="M3.5 11h6M14.5 11h6M12 14.5V21"/><circle class="r" cx="12" cy="12" r="2.4"/>',
+  keys: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h2M10 10h2M14 10h2M8 14h8"/><path class="r" d="M18 10h1"/>',
+  mods: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path class="r" d="M3 7l9 4 9-4M12 11v10"/>',
+  sess: '<path d="M5 21V4"/><path class="r" d="M5 4h13l-3 4 3 4H5"/>',
+  bk: '<path d="M4 4h13l3 3v13H4z"/><path class="r" d="M8 13h8v5H8z"/>' };
+const SECS = [["home", "Vue d'ensemble"], ["gfx", "Graphismes"], ["neck", "NeckFX"], ["ffb", "Volant AC"], ["keys", "Touches & voix"], ["mods", "Mods"], ["sess", "Sessions rapides"], ["bk", "Sauvegarde config"]];
+let D = {}, GFX = "bal", STY = "gt3", OVER = null, NECK = {}, SEC = (location.hash || "#home").slice(1);
+function msg(t, ok = true) { const m = $("msg"); m.innerHTML = `<span class="${ok ? "ok" : "err"}">${ok ? "✓" : "✗"}</span> ${esc(t)}`; m.style.display = "block"; clearTimeout(msg.t); msg.t = setTimeout(() => m.style.display = "none", 4500); }
+async function post(b) { try { const r = await (await fetch("api/ac", { method: "POST", body: JSON.stringify(b) })).json(); return r; } catch (e) { return { ok: false, error: "PC injoignable" }; } }
+function show(s) {
+  SEC = SECS.some(x => x[0] === s) ? s : "home"; history.replaceState(null, "", "#" + SEC);
+  document.querySelectorAll("section[data-s]").forEach(e => e.classList.toggle("on", e.dataset.s === SEC));
+  document.querySelectorAll("[data-go]").forEach(e => e.classList.toggle("on", e.dataset.go === SEC));
+  if (SEC === "mods" && !show.dl) { show.dl = 1; load(true); }
+  scrollTo(0, 0);
+}
+$("nav").insertAdjacentHTML("beforeend", SECS.map(([k, t]) => `<a data-go="${k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${t}</a>`).join("") +
+  `<div style="flex:1"></div><div class="mut" style="padding:0 10px;line-height:1.5">L'ingénieur passe en <b style="color:#fff">mode Assetto Corsa</b> dès que le jeu tourne</div>`);
+$("tabs").innerHTML = SECS.map(([k, t]) => `<button data-go="${k}">${t}</button>`).join("");
+document.addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g) show(g.dataset.go); });
+
+async function load(dl) {
+  try { D = await (await fetch("api/ac?gfx=" + GFX + "&style=" + STY + (dl ? "&dl=1" : ""), { cache: "no-store" })).json(); }
+  catch (e) { $("strip").innerHTML = `<div style="grid-column:1/-1"><b class="err">PC injoignable</b></div>`; return; }
+  if (!load.done) { load.done = 1; GFX = D.cfg.gfx || "bal"; STY = D.cfg.style || "gt3"; OVER = (D.cfg.over || {})[STY] || null; NECK = { on: D.neck.on, preset: D.cfg.neck || "realiste", mul: D.cfg.neckMul || 1 };
+    if (GFX !== (D.gfx || {}).mode || STY !== "gt3") return load(dl); }
+  render(dl);
+}
+function render(dl) {
+  const S = D.status || {};
+  const pill = !S.installed ? `<span class="pill w"><i></i>AC introuvable</span>` : S.running ? `<span class="pill"><i></i>En jeu · mode AC</span>` : `<span class="pill n"><i></i>Détecté${S.csp ? " · CSP" : ""}</span>`;
+  $("pill").innerHTML = pill; $("navPill").innerHTML = pill;
+  const box = (a, b, c) => `<div><small>${a}</small><b class="${c}">${b}</b></div>`;
+  $("strip").innerHTML = box("Content Manager", S.cm ? "Installé" : "Absent", S.cm ? "ok" : "wr") + box("Custom Shaders Patch", S.csp ? "Installé" + (S.cspVer ? " · " + esc(S.cspVer) : "") : "Absent", S.csp ? "ok" : "wr")
+    + box("Météo Sol / Pure", S.pure ? "Pure" : S.sol ? "Sol" : "Pas installé", S.pure || S.sol ? "ok" : "wr")
+    + box("Contenu", (S.cars || 0) + " voitures · " + (S.tracks || 0) + " circuits", "");
+  hub(); gfx(); neck(); ffb(); keys(); mods(dl); sess(); bk();
+}
+function hub() {
+  const K = D.keys || {}, n = (K.items || []).filter(x => x.state === "ok").length, m = D.modes.find(x => x.id === GFX) || {}, st = D.styles[STY] || {};
+  const card = (go, ic, t, s, body) => `<div class="card tile" data-go="${go}"><h2><span style="display:flex;gap:10px;align-items:center"><svg viewBox="0 0 24 24" style="width:24px;height:24px;fill:none;stroke:#F2F3F5;stroke-width:2;stroke-linecap:round;stroke-linejoin:round">${IC[ic].replace('class="r"', 'style="stroke:#E10600"')}</svg>${t}</span><small>${s}</small></h2>${body}</div>`;
+  $("hub").innerHTML =
+    card("gfx", "gfx", "Graphismes", esc(m.name || ""), `<div class="mut">${esc(m.desc || "")}</div>`)
+    + card("neck", "neck", "NeckFX", D.neck.found ? (NECK.on ? "Activé" : "À zéro (siège réglable)") : "CSP requis", `<div class="mut">Preset : <b style="color:#fff">${esc((D.neck.presets || {})[NECK.preset] || "—")}</b> · intensité ${Math.round(NECK.mul * 100)} %</div>`)
+    + card("ffb", "ffb", "Volant AC", esc(st.name || ""), `<div class="mut">Gain ${Math.round((st.g || 0) * 100)} % · vibreurs ${Math.round((st.cu || 0) * 100)} % · route ${Math.round((st.ro || 0) * 100)} %</div>`)
+    + card("keys", "keys", "Touches & voix", n + " commandes prêtes", `<div class="mut">${K.need ? `<span class="wr">${K.need} sans touche</span> · ` : ""}« tom phares », « tom klaxon », « tom abs plus deux »…</div>`)
+    + card("mods", "mods", "Mods", (D.status.carsMod || 0) + " voiture(s) · " + (D.status.tracksMod || 0) + " circuit(s)", `<div class="mut">Installe une archive de tes Téléchargements en 1 clic</div>`)
+    + card("sess", "sess", "Sessions rapides", (D.sessions.list || []).length + " gardées", `<div class="mut">Relance une session en 1 clic, sans CM</div>`);
+}
+function gfx() {
+  $("gpu").textContent = D.pc && D.pc.gpu ? D.pc.gpu + (D.pc.hz ? " · " + D.pc.hz + " Hz" : "") : "";
+  $("gModes").innerHTML = D.modes.map(m => `<button class="chip ${m.id === GFX ? "on" : ""}" data-m="${m.id}">${m.name}</button>`).join("");
+  $("gDesc").textContent = (D.modes.find(m => m.id === GFX) || {}).desc || "";
+  const G = D.gfx || {};
+  $("gPlan").innerHTML = G.error ? `<span class="wr">${esc(G.error)}</span>` : `<table><tr><th>Réglage</th><th>Actuel</th><th>RSIM</th></tr>${(G.rows || []).map(r =>
+    `<tr><td>${esc(r.label)}</td><td class="n">${esc(r.cur)}</td><td class="${r.change ? "ch" : "n"}">${esc(r.show || r.new)}</td></tr>`).join("")}</table>`;
+  $("gApply").disabled = !!G.error || (D.status || {}).running;
+  $("gCsp").innerHTML = (G.csp || []).map(c => `<div class="ph"><b>${esc(c.label)}</b><span class="k">${esc(c.val)}</span></div>`).join("");
+}
+$("gModes").onclick = e => { const b = e.target.closest("[data-m]"); if (b) { GFX = b.dataset.m; load(); } };
+$("gApply").onclick = async () => { const r = await post({ do: "gfx", mode: GFX }); r.ok ? msg(r.changed + " réglages écrits dans AC") : msg(r.error, false); load(); };
+function neck() {
+  const N = D.neck || {};
+  $("nSw").classList.toggle("on", !!NECK.on); $("nSw").disabled = !N.found;
+  $("nInfo").innerHTML = N.found ? "Les presets ajustent les réglages NeckFX de ton CSP (regard dans les virages, inclinaison, secousses, forces G)." : `<span class="wr">NeckFX introuvable : installe Custom Shaders Patch (CM › Réglages › Custom Shaders Patch), puis reviens ici.</span>`;
+  $("nPre").innerHTML = Object.entries(N.presets || {}).map(([k, v]) => `<button class="chip ${k === NECK.preset ? "on" : ""}" data-p="${k}">${v}</button>`).join("");
+  $("nMul").value = Math.round(NECK.mul * 100); $("nMulT").textContent = Math.round(NECK.mul * 100) + " %";
+  $("nApply").disabled = !N.found;
+}
+$("nSw").onclick = () => { NECK.on = !NECK.on; neck(); };
+$("nPre").onclick = e => { const b = e.target.closest("[data-p]"); if (b) { NECK.preset = b.dataset.p; NECK.on = true; neck(); } };
+$("nMul").oninput = () => { NECK.mul = $("nMul").value / 100; $("nMulT").textContent = $("nMul").value + " %"; };
+$("nApply").onclick = async () => { const r = await post({ do: "neck", on: NECK.on, preset: NECK.preset, mul: NECK.mul }); r.ok ? msg("NeckFX " + (NECK.on ? "réglé" : "à zéro, siège toujours réglable") + (r.live ? " · pris en compte quand CSP recharge" : "")) : msg(r.error, false); load(); };
+const FSL = [["g", "Gain", 0, 1.5], ["mn", "Force minimale", 0, .2], ["fi", "Filtre", 0, .5], ["cu", "Vibreurs", 0, 1], ["ro", "Route", 0, 1], ["sl", "Patinage", 0, 1], ["ab", "ABS", 0, 1], ["dg", "Amortissement", 0, 1.5]];
+function ffb() {
+  $("fStyles").innerHTML = Object.entries(D.styles).map(([k, s]) => `<button class="${k === STY ? "on" : ""}" data-st="${k}"><b>${s.name}</b>Rotation ${s.rot}° · gain ${Math.round(s.g * 100)} %</button>`).join("");
+  const F = D.ffb || {}, st = Object.assign({}, D.styles[STY], OVER || {});
+  $("fLock").textContent = F.lock ? "rotation AC actuelle : " + F.lock + "°" : "";
+  $("fSl").innerHTML = FSL.map(([k, l, a, b]) => `<div class="rng"><div>${l} <span id="v_${k}">${Math.round(st[k] * 100)} %</span></div><input type="range" data-k="${k}" min="${a * 100}" max="${b * 100}" step="1" value="${Math.round(st[k] * 100)}"></div>`).join("")
+    + `<div class="row"><span>Gyroscope (drift)</span><button class="sw ${st.gy ? "on" : ""}" id="fGy"></button></div>`;
+  $("fPlan").innerHTML = F.error ? `<span class="wr">${esc(F.error)}</span>` : `${(F.rows || []).filter(r => r.change).length} réglage(s) vont changer sur ${(F.rows || []).length} trouvés dans ton controls.ini`;
+  $("fApply").disabled = !!F.error || (D.status || {}).running;
+  $("fGy").onclick = () => { OVER = Object.assign({}, OVER || {}, { gy: st.gy ? 0 : 1 }); load(); };
+}
+$("fStyles").onclick = e => { const b = e.target.closest("[data-st]"); if (b) { STY = b.dataset.st; OVER = (D.cfg.over || {})[STY] || null; load(); } };
+$("fSl").oninput = e => { const k = e.target.dataset.k; if (!k) return; OVER = Object.assign({}, OVER || {}, { [k]: e.target.value / 100 }); $("v_" + k).textContent = e.target.value + " %"; };
+$("fSl").onchange = () => load();
+$("fReset").onclick = () => { OVER = null; load(); };
+$("fApply").onclick = async () => { const r = await post({ do: "ffb", style: STY, over: OVER }); r.ok ? msg(r.changed + " réglages volant écrits (" + D.styles[STY].name + ")" + (r.presets && r.presets.length ? " · " + r.presets.length + " presets « RSIM - … » créés dans Content Manager (Commandes › Presets)" : "")) : msg(r.error, false); load(); };
+function keys() {
+  const K = D.keys || {}, items = K.items || [];
+  const ok = items.filter(x => x.state === "ok").length;
+  $("kSum").textContent = ok + " / " + items.length + " prêtes" + (K.need ? " · " + K.need + " à assigner" : "");
+  $("kVoice").checked = D.cfg.voice !== false;
+  $("kAssign").disabled = !K.file || (D.status || {}).running;
+  const cats = {}; items.forEach(x => (cats[x.cat] = cats[x.cat] || []).push(x));
+  $("kList").innerHTML = Object.entries(cats).map(([c, xs]) => `<div class="card cat"><h2>${esc(c)} <small>${xs.length}</small></h2>${xs.map(x =>
+    `<div class="ph ${x.state === "absent" ? "absent" : ""}"><b>« ${esc(x.says)} »${x.alt && x.alt.length ? `<span class="mut" style="font-weight:400"> · ${x.alt.map(esc).join(" · ")}</span>` : ""}</b><span class="k">${esc(x.label)}${x.key && x.src !== "rsim" ? `<em>${esc(x.key)}</em>` : x.state === "libre" ? ' <span class="wr">à assigner</span>' : x.state === "absent" ? " · absent" : ""}${x.key && x.src !== "rsim" ? `<button data-t="${x.id}" title="Tester">▶</button>` : ""}</span></div>`).join("")}</div>`).join("");
+}
+$("kList").onclick = async e => { const b = e.target.closest("[data-t]"); if (!b) return; const r = await post({ do: "test", id: b.dataset.t }); r.ok ? msg("Touche " + r.key + " envoyée (le jeu doit être au premier plan)") : msg(r.error, false); };
+$("kAssign").onclick = async () => { const r = await post({ do: "keys" }); if (!r.ok) return msg(r.error, false);
+  msg(r.assigned.length ? r.assigned.length + " touches assignées" + (r.full.length ? " · plus de touche libre pour " + r.full.length : "") : "Tout est déjà assigné"); load(); };
+$("kVoice").onchange = async () => { await post({ do: "voice", on: $("kVoice").checked }); load(); };
+$("kPrint").onclick = () => { show("keys"); setTimeout(() => print(), 100); };
+function mods(dl) {
+  const S = D.status || {};
+  $("mSum").textContent = (S.carsMod || 0) + " voitures · " + (S.tracksMod || 0) + " circuits";
+  const L = [...(S.modCars || []).map(n => ["voiture", n]), ...(S.modTracks || []).map(n => ["circuit", n])];
+  $("mList").innerHTML = L.length ? L.map(([k, n]) => `<div class="it"><span>${esc(n)}</span><small class="mut">${k}</small></div>`).join("") : `<div class="mut">Aucun mod pour l'instant : base Kunos propre.</div>`;
+  if (!D.downloads) return;
+  $("mDl").innerHTML = D.downloads.length ? D.downloads.map(f => `<div class="it"><span>${esc(f.name)}</span><small class="mut">${f.mb} Mo</small>${f.can ? `<button class="btn sm" data-i="${esc(f.name)}">Installer</button>` : `<small class="wr">7-Zip requis</small>`}</div>`).join("") : `<div class="mut">Aucune archive récente dans Téléchargements.</div>`;
+}
+$("mDl").onclick = async e => { const b = e.target.closest("[data-i]"); if (!b) return; b.disabled = true; b.textContent = "…";
+  const r = await post({ do: "mod", name: b.dataset.i }); r.ok ? msg("Installé : " + r.installed.map(x => x.kind + " " + x.name).join(", ")) : msg(r.error, false); load(true); };
+function sess() {
+  const S = D.sessions || {}, l = S.last;
+  $("sLast").innerHTML = l ? `Dernière session lancée par CM : <b style="color:#fff">${esc(l.car)}</b> sur <b style="color:#fff">${esc(l.track)}${l.layout ? " · " + esc(l.layout) : ""}</b>` : "Lance une session depuis Content Manager une fois, puis garde-la ici.";
+  $("sSave").disabled = !l;
+  $("sList").innerHTML = (S.list || []).map(s => `<div class="it"><span><b>${esc(s.name)}</b> <small class="mut">${esc(s.car)} · ${esc(s.track)}</small></span><button class="btn sm pri" data-l="${esc(s.id)}">▶</button><button class="btn sm" data-d="${esc(s.id)}">✕</button></div>`).join("") || `<div class="mut">Aucune session gardée.</div>`;
+}
+$("sSave").onclick = async () => { const n = prompt("Nom de la session (ex. Hotlap Spa GT3) :", ""); if (!n) return; const r = await post({ do: "session_save", name: n }); r.ok ? msg("Session gardée") : msg(r.error, false); load(); };
+$("sList").onclick = async e => { const l = e.target.closest("[data-l]"), d = e.target.closest("[data-d]");
+  if (l) { const r = await post({ do: "session_launch", id: l.dataset.l }); r.ok ? msg("Assetto Corsa démarre…") : msg(r.error, false); }
+  if (d && confirm("Supprimer cette session ?")) { await post({ do: "session_del", id: d.dataset.d }); load(); } };
+function bk() {
+  $("bList").innerHTML = (D.backups || []).map(b => `<div class="it"><span>${esc(b.name)}</span><small class="mut">${b.mb} Mo</small><button class="btn sm" data-r="${esc(b.name)}">Restaurer</button></div>`).join("") || `<div class="mut">Aucune sauvegarde : fais-en une dès que ta config te plaît.</div>`;
+  $("uList").innerHTML = (D.undo || []).map(u => `<div class="it"><span>${esc(u.replace(/_/g, " "))}</span><button class="btn sm" data-u="${esc(u)}">Revenir</button></div>`).join("") || `<div class="mut">Rien pour l'instant.</div>`;
+}
+const doBk = async () => { const r = await post({ do: "backup" }); r.ok ? msg("Config sauvegardée : " + r.name) : msg(r.error, false); load(); };
+$("bNow").onclick = doBk; $("bBk").onclick = doBk;
+$("bList").onclick = async e => { const b = e.target.closest("[data-r]"); if (!b || !confirm("Remettre cette config ? (l'actuelle est sauvegardée avant)")) return;
+  const r = await post({ do: "restore", name: b.dataset.r }); r.ok ? msg("Config restaurée" + (r.missing && r.missing.length ? " · mods à réinstaller : " + r.missing.slice(0, 8).join(", ") + (r.missing.length > 8 ? "…" : "") : "")) : msg(r.error, false); load(); };
+$("uList").onclick = async e => { const b = e.target.closest("[data-u]"); if (!b) return; const r = await post({ do: "undo", name: b.dataset.u }); r.ok ? msg("Retour arrière fait") : msg(r.error, false); load(); };
+$("bLaunch").onclick = async () => { const r = await post({ do: "launch" }); r.ok ? msg("Lancement…") : msg("Lancement impossible", false); };
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(SEC); load(); setInterval(() => { if (!document.hidden && SEC !== "ffb") load(SEC === "mods"); }, 8000);
+</script>
+</body>
+</html>

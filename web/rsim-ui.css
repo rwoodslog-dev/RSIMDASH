@@ -1,0 +1,11 @@
+/* RSIM-TOOLS - base commune des pages (remplace rsim-ui.css de RSIM Dash ; theme.css est charge apres et donne le style final). */
+:root { --ui-bg:#0E0F12; --ui-p:#17191E; --ui-p2:#121318; --ui-b:#262A31; --ui-t:#F2F3F5; --ui-m:#9AA1AB; --ui-red:#E10600; }
+* { box-sizing:border-box; }
+html, body { margin:0; }
+body { background:var(--ui-bg); color:var(--ui-t); font-family:"Segoe UI", Roboto, Arial, sans-serif; }
+header { display:flex; align-items:center; gap:12px; padding:12px 16px; }
+header h1 { margin:0; font-size:20px; }
+main { max-width:1100px; margin:0 auto; padding:14px; }
+.card { background:var(--ui-p); border:1px solid var(--ui-b); border-radius:14px; padding:14px 16px; margin-bottom:12px; }
+.muted { color:var(--ui-m); }
+input, select, textarea { background:#121318; color:var(--ui-t); border:1px solid #2E333B; border-radius:8px; padding:7px 9px; font:inherit; }

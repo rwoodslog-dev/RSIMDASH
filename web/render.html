@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>RSIM-TOOLS rendu des dashs</title>
+<!-- Servie sous /r/ : les scripts et images des dashs viennent de RSIM Dash par le relais de RSIM-TOOLS (meme origine :
+     les images d'overlay peuvent etre exportees). Page invisible, utilisee par Montage. -->
+<style>html, body { margin:0; background:transparent; }</style>
+</head>
+<body>
+<script src="api.js"></script>
+<script src="rsim.js"></script>
+<script src="rsim_plus.js"></script>
+<script src="packs.js"></script>
+<script>
+"use strict";
+const CACHE = {};
+window.RR = {
+  ok: typeof RSIMC !== "undefined" && !!RSIMC.draw,
+  async fonts() { try { RSIMC.loadFonts && await RSIMC.loadFonts(); } catch (e) {} try { await document.fonts.ready; } catch (e) {} },
+  async list() { const r = await fetch("api/dashboards", { cache: "no-store" }); return r.ok ? r.json() : []; },
+  async dash(id) {                         // dash RSIM sur fond transparent (comme les overlays en jeu)
+    if (CACHE[id]) return CACHE[id];
+    const r = await fetch("api/dashboard?id=" + encodeURIComponent(id), { cache: "no-store" });
+    if (!r.ok) throw new Error("dash introuvable : " + id);
+    let d = await r.json(); d = JSON.parse(JSON.stringify(d.dash || d));
+    d.bg = "rgba(0,0,0,0)"; (d.pages || []).forEach(p => { if (p.bg) p.bg = "rgba(0,0,0,0)"; });
+    d.w = d.w || 1000; d.h = d.h || 450;
+    return (CACHE[id] = d);
+  },
+  canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; },
+  /* dessine les overlays de la liste L sur le contexte c (canvas cree ici : polices des dashs disponibles)
+     L = [{dash, x, y, w, op, page}] en fractions de la video ; W/H = taille de la video ; ox/oy = decalage (export de la zone utile) */
+  drawAll(c, L, frame, W, H, t, ox = 0, oy = 0) {
+    for (const o of L) {
+      const d = CACHE[o.dash]; if (!d) continue;
+      const k = (o.w * W) / d.w;
+      c.save(); c.setTransform(k, 0, 0, k, o.x * W - ox, o.y * H - oy); c.globalAlpha = o.op == null ? 1 : o.op;
+      try { RSIMC.draw(c, frame, d, o.page || 0, t); } catch (e) {}
+      c.restore();
+    }
+  },
+};
+</script>
+</body>
+</html>

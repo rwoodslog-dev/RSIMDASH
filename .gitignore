@@ -1,0 +1,33 @@
+# --- jamais dans le depot public ---
+# SDK MOZA (licence MOZA) : a copier a la main dans moza_sdk/
+moza_sdk/
+*.dll
+# ffmpeg (110 Mo, telecharge par l'appli ou repris de C:\rsim-dash)
+ffmpeg.exe
+ffmpeg/
+# sauvegardes et elements extraits des jeux
+sauvegardes_jeux/
+ac_sessions/
+rsim_sauvegardes/
+*.ini.bak
+
+# --- tes donnees (restent sur le PC) ---
+videos/
+photos/
+ffb_presets.json
+ffb_state.json
+rigs_profiles.json
+ac_suite.json
+capture.json
+montage_layouts.json
+launchers.json
+
+# --- fabrication ---
+build/
+dist/
+*.spec
+RSIM-TOOLS.exe
+__pycache__/
+*.pyc
+*.log
+*.tmp

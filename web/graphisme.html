@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060606">
+<link rel="icon" href="icon-192.png">
+<title>RSIM · Réglage graphique</title>
+<link rel="stylesheet" href="rsim-ui.css">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 "Titillium Web", "Segoe UI", sans-serif; background:#060606; color:#eee; }
+  header { display:flex; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; flex-wrap:wrap; }
+  header h1 { margin:0; font:italic 900 22px/1 "Titillium Web", sans-serif; text-transform:uppercase; }
+  main { padding:0 12px 60px; display:grid; gap:12px; max-width:980px; margin:0 auto; }
+  .card { background:#121418; border:1px solid #262a31; padding:14px; }
+  .card h2 { margin:0 0 8px; font:italic 900 17px/1.1 "Titillium Web", sans-serif; text-transform:uppercase; color:#fff; }
+  .card h2 small { font:600 12px "Titillium Web", sans-serif; text-transform:none; color:#8a909a; font-style:normal; }
+  .muted { color:#8a909a; font-size:13px; }
+  .pc { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:8px; }
+  .pc div { background:#0b0c0f; border:1px solid #23272e; padding:8px 10px; }
+  .pc small { display:block; color:#8a909a; font-size:11.5px; text-transform:uppercase; letter-spacing:.3px; } .pc b { font-size:14px; }
+  .tier { display:inline-block; margin-top:8px; padding:4px 10px; background:#1d2026; border-left:3px solid #e10600; font-weight:800; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { font:inherit; font-weight:800; color:#ddd; background:#1d2026; border:1px solid #2e333b; padding:9px 12px; cursor:pointer; }
+  .chip.on { background:#e10600; border-color:#e10600; color:#fff; } .chip.off { opacity:.45; }
+  .modes { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:8px; }
+  .mode { text-align:left; font:inherit; color:#ddd; background:#0b0c0f; border:2px solid #262a31; padding:12px; cursor:pointer; }
+  .mode b { display:block; font:italic 900 18px "Titillium Web", sans-serif; text-transform:uppercase; color:#fff; }
+  .mode span { color:#8a909a; font-size:13px; } .mode i { display:block; font-style:normal; margin-top:6px; font-size:12.5px; color:#ffb000; font-weight:700; }
+  .mode.on { border-color:#e10600; background:#1a0b0b; }
+  .bar { height:6px; background:#2a2e35; margin-top:8px; position:relative; } .bar em { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,#e10600,#ff8a00); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { text-align:left; color:#8a909a; font-weight:600; padding:4px 6px; } td { padding:7px 6px; border-top:1px solid #20242a; }
+  td.n { color:#8a909a; } td.ch { color:#ffb000; font-weight:800; } td.same { color:#6b717b; }
+  .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+  .acts button, .acts select { font:inherit; font-weight:800; padding:10px 14px; border:0; background:#22262d; color:#fff; cursor:pointer; }
+  .acts button.pri { background:#e10600; } .acts button:disabled { opacity:.4; cursor:default; }
+  .warn { background:#2a1d08; border:1px solid #5a3d0c; color:#ffd28a; padding:10px; font-size:13px; margin-top:8px; }
+  .ok { color:#5fd16a; font-weight:800; } .err { color:#ff6b5a; font-weight:800; }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body class="ui">
+<header><a href="index.html">‹ Retour</a><h1>Réglage graphique</h1></header>
+<main data-open="2">
+  <div class="card"><h2>1 · Ton PC <small>· détecté automatiquement</small></h2><div id="pc" class="muted">Analyse du PC…</div></div>
+  <div class="card" data-next><h2>2 · Le jeu</h2><div class="chips" id="games"></div><div class="muted" id="gameTxt" style="margin-top:6px"></div></div>
+  <div class="card" data-next><h2>3 · Ce que tu veux</h2><div class="modes" id="modes"></div></div>
+  <div class="card"><h2>4 · Ce qui va changer <small>· valeur actuelle → réglage RSIM</small></h2><div id="plan" class="muted">Choisis un jeu.</div>
+    <div class="acts"><button class="pri" id="apply" disabled>✓ Appliquer au jeu</button>
+      <select id="bk"></select><button id="restore" disabled>↺ Restaurer</button><span id="msg"></span></div>
+    <div class="muted" style="margin-top:8px">Le jeu doit être fermé (il réécrit ses réglages en quittant). Une sauvegarde est faite avant chaque changement : tu peux toujours revenir en arrière.</div>
+  </div>
+</main>
+<script src="api.js"></script>
+<script src="steps.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const TIER = ["", "Entrée de gamme", "Milieu de gamme", "Haut de gamme", "Très haut de gamme"];
+const LEVEL = ["", "Bas", "Moyen", "Élevé", "Ultra"];
+const FPSTXT = { perf: "FPS illimités", bal: "FPS bloqués à l'écran (max 120)", qual: "FPS bloqués à 90 max", eco: "FPS bloqués à 60" };
+let S = { game: localStorage.gfxGame || "", mode: localStorage.gfxMode || "bal" }, PC = null, SIMS = [], GAMES = [], MODES = {};
+
+async function init() {
+  const j = await (await fetch("api/pcscan")).json();
+  PC = j.pc || {}; SIMS = (j.sims || []).map(s => s.name);
+  $("pc").innerHTML = `<div class="pc">
+    <div><small>Carte graphique</small><b>${esc(PC.gpu || "?")}</b>${PC.vram_gb ? " · " + PC.vram_gb + " Go" : ""}</div>
+    <div><small>Processeur</small><b>${esc(PC.cpu || "?")}</b></div>
+    <div><small>Mémoire</small><b>${PC.ram_gb || "?"} Go</b></div>
+    <div><small>Écran</small><b>${esc(PC.screen || "?")}${PC.hz ? " · " + PC.hz + " Hz" : ""}</b></div></div>
+    <div class="tier">Ton PC : ${TIER[PC.tier || 2]}</div>${PC.error ? `<div class="err">${esc(PC.error)}</div>` : ""}
+    <div class="acts" style="margin-top:8px"><button id="rescan">↻ Refaire l'analyse</button></div>`;
+  $("rescan").onclick = async () => { $("pc").textContent = "Analyse du PC…"; await fetch("api/pcscan?force"); init(); };
+  await load();
+}
+
+async function load() {
+  const j = await (await fetch("api/optimize?game=" + encodeURIComponent(S.game || "Le Mans Ultimate") + "&mode=" + S.mode)).json();
+  GAMES = j.games || []; MODES = j.modes || {};
+  if (!S.game) { S.game = GAMES.find(g => SIMS.includes(g)) || GAMES[0]; return load(); }
+  $("games").innerHTML = GAMES.map(g => `<button class="chip ${g === S.game ? "on" : ""} ${SIMS.includes(g) ? "" : "off"}" data-g="${esc(g)}">${esc(g)}</button>`).join("");
+  $("gameTxt").textContent = SIMS.includes(S.game) ? "" : "Jeu non trouvé dans Steam : RSIM cherche quand même ses fichiers de réglages.";
+  document.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { S.game = localStorage.gfxGame = b.dataset.g; load(); });
+  const tier = PC ? PC.tier || 2 : 2, lvl = m => ({ perf: Math.max(1, tier - 1), qual: Math.min(4, tier + 1), eco: Math.max(1, tier - 1) })[m] || tier;
+  $("modes").innerHTML = Object.entries(MODES).map(([k, [n, d]]) => `<button class="mode ${k === S.mode ? "on" : ""}" data-m="${k}"><b>${n}</b><span>${esc(d)}</span>
+    <i>Détails : ${LEVEL[lvl(k)]} · ${FPSTXT[k]}</i><div class="bar"><em style="width:${lvl(k) * 25}%"></em></div></button>`).join("");
+  document.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { S.mode = localStorage.gfxMode = b.dataset.m; load(); });
+  const g = j.gfx || {};
+  $("msg").textContent = "";
+  if (j.error || g.error) { $("plan").innerHTML = `<span class="err">✕ ${esc(j.error || g.error)}</span>`; $("apply").disabled = true; $("restore").disabled = true; $("bk").innerHTML = ""; return; }
+  const rows = g.rows || [], n = rows.filter(r => r.change).length;
+  if (g.manual) {                                          // jeu qui ecrase ses fichiers : valeurs a regler dans son menu
+    $("plan").innerHTML = `<div class="warn" style="margin:0 0 8px">${esc(S.game)} réécrit ses réglages à chaque lancement : RSIM ne peut pas les changer à ta place.
+      Règle ces valeurs dans le jeu, menu <b>Options › Graphismes</b> :</div>
+      <table><tr><th>Réglage</th><th>À mettre</th></tr>${rows.map(r => `<tr><td>${esc(r.label.replace(/ \(0 = aucune\)/, ""))}</td><td class="ch">${esc(r.show || r.new)}</td></tr>`).join("")}</table>`;
+    $("apply").disabled = true; $("restore").disabled = true; $("bk").innerHTML = ""; return;
+  }
+  $("plan").innerHTML = `<table><tr><th>Réglage</th><th>Actuel</th><th>RSIM</th></tr>${rows.map(r => `<tr><td>${esc(r.label)}</td><td class="n">${esc(r.cur)}</td>
+    <td class="${r.change ? "ch" : "same"}">${esc(r.new)}${r.change ? "" : " ✓"}</td></tr>`).join("")}</table>
+    <div class="muted" style="margin-top:6px">${n ? n + " réglage(s) à changer" : "Tout est déjà réglé comme ça ✓"}${g.res ? " · " + esc(g.res) : ""}</div>
+    ${j.running ? `<div class="warn">⚠ ${esc(S.game)} est lancé : ferme-le avant d'appliquer.</div>` : ""}`;
+  $("apply").disabled = !n || j.running;
+  const bks = g.backups || [];
+  $("bk").innerHTML = bks.length ? bks.map(b => `<option>${esc(b)}</option>`).join("") : "<option value=''>Aucune sauvegarde</option>";
+  $("restore").disabled = !bks.length || j.running;
+}
+
+async function run(b) {
+  $("msg").innerHTML = "…";
+  const r = await (await fetch("api/optimize", { method: "POST", body: JSON.stringify(Object.assign({ game: S.game, mode: S.mode }, b)) })).json();
+  await load();
+  $("msg").innerHTML = r.ok ? `<span class="ok">✓ ${b.do === "gfx" ? (r.changed || 0) + " réglage(s) appliqué(s)" : "Réglages restaurés"}</span>` : `<span class="err">✕ ${esc(r.error || "échec")}</span>`;
+}
+$("apply").onclick = () => run({ do: "gfx" });
+$("restore").onclick = () => { if ($("bk").value) run({ do: "restore", backup: $("bk").value }); };
+init();
+</script>
+</body>
+</html>

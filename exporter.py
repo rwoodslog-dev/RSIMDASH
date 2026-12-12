@@ -1,0 +1,119 @@
+"""RSIM-TOOLS - export d'une video avec les dashs incrustes (hors temps reel, qualite native).
+La page Montage dessine chaque image d'overlay (dashs RSIM avec les vraies valeurs du moment) et l'envoie ici en PNG ;
+ffmpeg la pose sur la video d'origine (meme resolution, meme fps, son copie) et encode en AMD AMF (repli x264).
+Seule la zone des dashs est envoyee (rectangle qui les contient tous) : beaucoup moins de donnees qu'une image entiere."""
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+WIN = sys.platform == "win32"
+NOWIN = 0x08000000 if WIN else 0
+
+
+class Exporter:
+    def __init__(self, cap):
+        self.cap = cap
+        self.job = None
+        self.lock = threading.Lock()
+        self.last = None
+
+    def encoder(self):
+        ok = self.cap.probe_cache or []
+        if any(p.endswith("amf") or p.endswith("amfrgb") for p in ok):
+            # qualite constante elevee (QP 18) : pas de perte visible par rapport a la video d'origine
+            return ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "quality", "-rc", "cqp",
+                    "-qp_i", "18", "-qp_p", "18", "-bf", "0", "-pix_fmt", "nv12"], "AMD AMF"
+        if any(p.endswith("nvenc") for p in ok):
+            return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "18"], "NVENC"
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p"], "x264"
+
+    def start(self, d):
+        """d = {file, fps, x, y, w, h, frames, name, layout}"""
+        with self.lock:
+            if self.job:
+                return {"ok": False, "error": "Un export est déjà en cours"}
+            src = self.cap.safe(d.get("file"))
+            if not src or not os.path.isfile(src) or not self.cap.ffmpeg:
+                return {"ok": False, "error": "Vidéo introuvable" if self.cap.ffmpeg else "ffmpeg introuvable"}
+            fps = max(1.0, float(d.get("fps") or 60))
+            x, y = int(d.get("x") or 0), int(d.get("y") or 0)
+            base = os.path.splitext(os.path.basename(src))[0]
+            out = os.path.join(self.cap.folder, "%s_overlay_%s.mp4" % (base, time.strftime("%H%M%S")))
+            enc, enc_name = self.encoder()
+            cmd = [self.cap.ffmpeg, "-hide_banner", "-y", "-loglevel", "error", "-stats", "-stats_period", "0.5",
+                   "-i", src, "-f", "image2pipe", "-framerate", "%.3f" % fps, "-c:v", "png", "-i", "pipe:0",
+                   "-filter_complex", "[0:v][1:v]overlay=%d:%d:eof_action=pass:format=auto[v]" % (x, y),
+                   "-map", "[v]", "-map", "0:a?", "-c:a", "copy"] + enc + ["-movflags", "+faststart", out]
+            print("  > Export :", " ".join(cmd[1:]))
+            try:
+                proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NOWIN)
+            except Exception as e:
+                return {"ok": False, "error": str(e)}
+            self.job = {"id": str(int(time.time() * 1000)), "proc": proc, "out": out, "src": src, "n": 0, "frames": int(d.get("frames") or 0),
+                        "t0": time.time(), "err": [], "enc": enc_name, "layout": d.get("layout") or []}
+            threading.Thread(target=self._read_err, args=(self.job,), daemon=True).start()
+            return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out)}
+
+    def _read_err(self, job):
+        for line in iter(job["proc"].stderr.readline, b""):
+            t = line.decode("utf-8", "replace").strip()
+            if t and "frame=" not in t:
+                job["err"] = (job["err"] + [t])[-10:]
+
+    def frame(self, jid, data):
+        job = self.job
+        if not job or job["id"] != jid:
+            return {"ok": False, "error": "Pas d'export en cours"}
+        try:
+            job["proc"].stdin.write(data)
+            job["n"] += 1
+            return {"ok": True, "n": job["n"]}
+        except Exception as e:
+            return {"ok": False, "error": "ffmpeg s'est arrêté : %s" % (" / ".join(job["err"][-2:]) or e)}
+
+    def end(self, jid, cancel=False):
+        with self.lock:
+            job = self.job
+            if not job or job["id"] != jid:
+                return {"ok": False, "error": "Pas d'export en cours"}
+            self.job = None
+        try:
+            job["proc"].stdin.close()
+        except Exception:
+            pass
+        if cancel:
+            job["proc"].kill()
+            try:
+                os.remove(job["out"])
+            except OSError:
+                pass
+            return {"ok": True, "cancel": True}
+        try:
+            job["proc"].wait(600)
+        except Exception:
+            job["proc"].kill()
+        ok = job["proc"].returncode == 0 and os.path.isfile(job["out"])
+        if not ok:
+            return {"ok": False, "error": "Export raté : " + (" / ".join(job["err"][-3:]) or "code %s" % job["proc"].returncode)}
+        base = os.path.splitext(job["out"])[0]
+        try:
+            with open(os.path.splitext(job["src"])[0] + ".json", encoding="utf-8") as f:
+                info = json.load(f)
+        except Exception:
+            info = {}
+        info.update(kind="montage", file=os.path.basename(job["out"]), source=os.path.basename(job["src"]), layout=job["layout"], tele=[])
+        with open(base + ".json", "w", encoding="utf-8") as f:
+            json.dump(info, f, ensure_ascii=False, separators=(",", ":"))
+        self.cap.run(["-y", "-loglevel", "error", "-ss", "1", "-i", job["out"], "-frames:v", "1", "-vf", "scale=480:-2", base + ".jpg"], 30)
+        self.last = {"file": os.path.basename(job["out"]), "sec": round(time.time() - job["t0"], 1), "frames": job["n"], "enc": job["enc"]}
+        print("  > Export termine : %s (%d images, %.0f s)" % (self.last["file"], job["n"], self.last["sec"]))
+        return dict(self.last, ok=True)
+
+    def status(self):
+        j = self.job
+        if not j:
+            return {"on": False, "last": self.last}
+        return {"on": True, "id": j["id"], "n": j["n"], "frames": j["frames"], "sec": round(time.time() - j["t0"], 1), "enc": j["enc"], "err": j["err"][-3:]}

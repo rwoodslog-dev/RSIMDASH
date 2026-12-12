@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSIM-TOOLS · Montage</title>
+<script src="api.js"></script>
+<link rel="stylesheet" href="rsim-ui.css">
+<style>
+  :root { --bg:#0E0F12; --p:#17191E; --p2:#121318; --b:#262A31; --t:#F2F3F5; --m:#9AA1AB; --a:#E10600; --g:#2FD06B; --y:#ffb020; }
+  body { background:var(--bg); color:var(--t); }
+  main { max-width:1400px; }
+  h2 { margin:0 0 10px; font-size:17px; }
+  h2 small { color:var(--m); font-weight:500; }
+  button { background:#1C1F25; color:var(--t); border:1px solid #2E333B; border-radius:10px; padding:8px 14px; font:600 14px "Segoe UI", sans-serif; cursor:pointer; min-height:38px; }
+  button:hover { background:#242830; }
+  button.red { background:var(--a); border-color:var(--a); color:#fff; }
+  button.on { background:#14361f; border-color:var(--g); }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .muted { color:var(--m); font-size:13px; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:20px; background:#1C1F25; border:1px solid #2E333B; color:var(--m); }
+  .pill.ok { color:var(--g); border-color:#1f5a35; } .pill.warn { color:var(--y); border-color:#5a4a1f; } .pill.bad { color:#ff6b62; border-color:#5a1f1f; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px; }
+  .vc { background:var(--p2); border:1px solid var(--b); border-radius:12px; overflow:hidden; cursor:pointer; position:relative; }
+  .vc:hover { border-color:#444; } .vc.sel { border-color:var(--a); }
+  .vc img { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#000; }
+  .vc .i { padding:7px 9px; font-size:13px; } .vc .i b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .vc .tg { position:absolute; top:6px; left:6px; display:flex; gap:4px; }
+  .vc .tg span { font-size:11px; background:rgba(0,0,0,.75); padding:2px 7px; border-radius:8px; }
+  .ed { display:grid; grid-template-columns:minmax(0, 1fr) 330px; gap:12px; }
+  @media (max-width:1050px) { .ed { grid-template-columns:1fr; } }
+  .vw { position:relative; background:#000; border-radius:10px; overflow:hidden; }
+  .vw video { width:100%; display:block; }
+  .vw canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  .side .card { padding:12px; }
+  .ov { background:var(--p2); border:1px solid var(--b); border-radius:10px; padding:8px; margin-bottom:6px; font-size:13px; }
+  .ov.sel { border-color:var(--a); }
+  .ov .h { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .ov label { display:flex; align-items:center; gap:6px; margin-top:5px; color:var(--m); }
+  .ov input[type=range] { flex:1; }
+  select, input[type=text], input[type=number] { background:#121318; color:var(--t); border:1px solid #2E333B; border-radius:8px; padding:7px 9px; font:inherit; }
+  .live { font:600 13px Consolas, monospace; color:var(--m); margin-top:6px; }
+  .cfg { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 14px; margin-top:10px; }
+  .cfg label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--m); }
+  .cfg label.ck { flex-direction:row; align-items:center; }
+  progress { width:100%; height:12px; }
+  pre { white-space:pre-wrap; font-size:12px; background:#0b0c0f; padding:10px; border-radius:8px; max-height:260px; overflow:auto; }
+  #rr { position:absolute; width:1px; height:1px; left:-10px; top:-10px; border:0; visibility:hidden; }
+</style>
+</head>
+<body>
+<header><a href="index.html">⌂ Menu</a><h1>Montage vidéo / photo</h1></header>
+<main>
+  <!-- 1. capture -->
+  <div class="card">
+    <h2>Enregistrer <small>· qualité native, 60 i/s minimum, télémétrie de RSIM Dash en même temps</small></h2>
+    <div class="row">
+      <button id="bRec" class="red">⏺ Enregistrer</button>
+      <button id="bBuf">⟲ Replay</button>
+      <button id="bClip" disabled>💾 Clip du replay</button>
+      <button id="bSnap">📷 Photo</button>
+      <button id="bCfg">⚙ Réglages</button>
+      <span id="capSt" class="muted"></span>
+    </div>
+    <div class="row" style="margin-top:8px" id="pills"></div>
+    <div id="cfgBox" hidden>
+      <div class="cfg">
+        <label>Images / seconde <select id="cFps"><option>60</option><option>90</option><option>120</option><option>144</option><option>165</option><option>240</option></select></label>
+        <label class="ck"><input type="checkbox" id="cFpsGame"> Suivre les FPS du jeu (jamais moins de 60)</label>
+        <label class="ck"><input type="checkbox" id="cBrAuto"> Débit auto selon la résolution</label>
+        <label>Débit manuel (Mb/s) <input type="number" id="cBr" min="20" max="200"></label>
+        <label>Écran <select id="cMon"><option value="0">Écran 1</option><option value="1">Écran 2</option><option value="2">Écran 3</option></select></label>
+        <label>Méthode <select id="cPipe"></select></label>
+        <label>Son <select id="cAudio"><option value="pc">Son du PC (jeu)</option><option value="">Aucun</option></select></label>
+        <label>Replay : secondes gardées <input type="number" id="cBuf" min="10" max="600"></label>
+        <label class="ck"><input type="checkbox" id="cAutoBuf"> Replay actif au démarrage</label>
+        <label class="ck"><input type="checkbox" id="cHide"> Cacher l'overlay FFB des vidéos</label>
+        <label>Raccourci enregistrer <input type="text" id="cHRec"></label>
+        <label>Raccourci clip <input type="text" id="cHClip"></label>
+        <label>Raccourci photo <input type="text" id="cHSnap"></label>
+        <label>Raccourci replay <input type="text" id="cHBuf"></label>
+        <label style="grid-column:1/-1">Autres dossiers de vidéos (séparés par ;) <input type="text" id="cLibs"></label>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button id="bSave" class="red">Enregistrer les réglages</button>
+        <button id="bDiag">Diagnostic capture</button>
+        <button id="bFF" hidden>Installer ffmpeg</button>
+        <button id="bOpen">Ouvrir le dossier des vidéos</button>
+      </div>
+      <pre id="diag" hidden></pre>
+    </div>
+  </div>
+
+  <!-- 2. galerie -->
+  <div class="card">
+    <h2>Galerie <small id="galN"></small></h2>
+    <div class="grid" id="gal"></div>
+  </div>
+
+  <!-- 3. editeur -->
+  <div class="card" id="edCard" hidden>
+    <h2 id="edT">Vidéo</h2>
+    <div class="ed">
+      <div>
+        <div class="vw" id="vw"><video id="vid" controls playsinline preload="auto"></video><canvas id="cv"></canvas></div>
+        <div class="live" id="live"></div>
+        <div class="row" style="margin-top:8px">
+          <label class="muted" style="display:flex;align-items:center;gap:8px;flex:1">Calage télémétrie
+            <input type="range" id="off" min="-5" max="5" step="0.02" style="flex:1"><b id="offV">0.00 s</b></label>
+          <button id="offSave">Garder le calage</button>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card">
+          <h2>Dashs sur la vidéo</h2>
+          <div class="row"><select id="dSel" style="flex:1"><option value="">Chargement des dashs…</option></select><button id="dAdd">＋</button></div>
+          <div class="muted" style="margin:6px 0">Glisse un dash sur l'image pour le placer, molette pour la taille.</div>
+          <div id="ovs"></div>
+          <div class="row" style="margin-top:6px">
+            <button id="lSave">Garder sur cette vidéo</button>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <select id="mSel" style="flex:1"><option value="">Modèles…</option></select>
+            <button id="mLoad" title="Appliquer le modèle">↧</button><button id="mNew" title="Enregistrer comme modèle">＋</button><button id="mDel" title="Supprimer le modèle">🗑</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Sortie</h2>
+          <div class="row"><button id="bExp" class="red">🎬 Exporter la vidéo</button><button id="bPh">📷 Photo de l'image</button></div>
+          <div id="expBox" hidden style="margin-top:8px"><progress id="expP" max="1" value="0"></progress>
+            <div class="row" style="margin-top:6px"><span id="expT" class="muted" style="flex:1"></span><button id="expX">Annuler</button></div></div>
+          <div class="muted" id="expInfo" style="margin-top:6px">Même résolution et mêmes images/seconde que la vidéo, son d'origine, encodage AMD.</div>
+          <div class="row" style="margin-top:8px"><button id="vDel">Supprimer la vidéo</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<iframe id="rr" src="r/render.html" title="rendu"></iframe>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const note = m => RSIMAPI.note(m);
+const api = async (u, body) => { const r = await fetch(u, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.json(); };
+const fmtT = s => s == null ? "–" : `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, "0")}`;
+let ST = null, VIDS = [], cur = null, info = null, L = [], selO = -1, RR = null, rrDoc = null, octx = null, ocv = null, DASHES = [];
+
+/* ---------------- capture ---------------- */
+async function capPoll() {
+  try { ST = await api("api/capture"); } catch (e) { return; }
+  const k = ST.link || {};
+  $("bRec").textContent = ST.recording ? "⏹ Arrêter (" + Math.round(ST.recFor) + " s)" : "⏺ Enregistrer";
+  $("bBuf").classList.toggle("on", !!ST.buffering); $("bBuf").textContent = ST.buffering ? "⟲ Replay actif" : "⟲ Replay";
+  $("bClip").disabled = !ST.buffering;
+  $("capSt").textContent = (ST.fpsNow ? Math.round(ST.fpsNow) + " i/s · " : "") + (ST.error || "");
+  $("bFF").hidden = !!ST.ffmpeg;
+  const P = [];
+  P.push(ST.ffmpeg ? `<span class="pill ok">ffmpeg OK</span>` : ST.installing ? `<span class="pill warn">ffmpeg ${ST.installing.pct || 0} %</span>` : `<span class="pill bad">ffmpeg absent</span>`);
+  P.push(k.connected ? `<span class="pill ok">Télémétrie : ${esc(k.meta && k.meta.game)} ${esc(k.meta && k.meta.car)}</span>`
+    : k.online ? (k.versionOk === false ? `<span class="pill bad">RSIM Dash à mettre à jour (route télémétrie vidéo)</span>` : `<span class="pill warn">RSIM Dash ouvert · pas de jeu</span>`)
+    : `<span class="pill warn">RSIM Dash fermé : vidéo sans télémétrie</span>`);
+  const c = ST.cfg || {};
+  P.push(`<span class="pill">${c.fps >= 60 ? c.fps : 60} i/s${c.fpsGame ? " (ou FPS du jeu)" : ""} · ${c.bitrateAuto ? "débit auto" : c.bitrate + " Mb/s"}</span>`);
+  if ((ST.hkFailed || []).length) P.push(`<span class="pill bad">Raccourci déjà pris : ${esc(ST.hkFailed.join(", "))}</span>`);
+  $("pills").innerHTML = P.join("");
+  const was = capPoll.rec; capPoll.rec = ST.recording;
+  if ((was && !ST.recording) || (ST.lastFile && ST.lastFile !== capPoll.last)) { capPoll.last = ST.lastFile; setTimeout(gallery, 1500); }
+}
+const act = a => api("api/action", { action: a }).then(() => setTimeout(capPoll, 400));
+$("bRec").onclick = () => act("rec_toggle");
+$("bBuf").onclick = () => act("buffer_toggle");
+$("bClip").onclick = () => { act("clip"); note("Clip en cours d'enregistrement…"); };
+$("bSnap").onclick = () => { act("snap"); note("Photo prise"); };
+$("bCfg").onclick = () => { $("cfgBox").hidden = !$("cfgBox").hidden; if (!$("cfgBox").hidden) fillCfg(); };
+function fillCfg() {
+  const c = ST.cfg || {};
+  $("cFps").value = String(Math.max(60, c.fps || 60)); $("cFpsGame").checked = !!c.fpsGame; $("cBrAuto").checked = !!c.bitrateAuto; $("cBr").value = c.bitrate;
+  $("cMon").value = String(c.monitor || 0); $("cBuf").value = c.bufferSec; $("cAutoBuf").checked = !!c.autoBuffer; $("cHide").checked = c.hideOverlays !== false;
+  $("cHRec").value = c.hotRec || ""; $("cHClip").value = c.hotClip || ""; $("cHSnap").value = c.hotSnap || ""; $("cHBuf").value = c.hotBuf || ""; $("cLibs").value = c.libs || "";
+  $("cPipe").innerHTML = `<option value="auto">Automatique (meilleure trouvée)</option>` + (ST.pipes || []).map(p => `<option value="${p.id}" ${(ST.probe || []).includes(p.id) ? "" : "disabled"}>${esc(p.label)}</option>`).join("");
+  $("cPipe").value = c.pipeline || "auto";
+  api("api/capture/audio").then(l => { $("cAudio").innerHTML = `<option value="pc">Son du PC (jeu)</option><option value="">Aucun</option>` + (l || []).map(n => `<option>${esc(n)}</option>`).join(""); $("cAudio").value = c.audio || ""; }).catch(() => {});
+}
+$("bSave").onclick = async () => {
+  ST = Object.assign(ST, await api("api/capture/config", { fps: +$("cFps").value, fpsGame: $("cFpsGame").checked, bitrateAuto: $("cBrAuto").checked, bitrate: +$("cBr").value || 40,
+    monitor: +$("cMon").value, pipeline: $("cPipe").value, audio: $("cAudio").value, bufferSec: +$("cBuf").value || 60, autoBuffer: $("cAutoBuf").checked,
+    hideOverlays: $("cHide").checked, hotRec: $("cHRec").value.trim(), hotClip: $("cHClip").value.trim(), hotSnap: $("cHSnap").value.trim(), hotBuf: $("cHBuf").value.trim(),
+    libs: $("cLibs").value.trim() }));
+  note("Réglages enregistrés"); capPoll(); gallery();
+};
+$("bDiag").onclick = async () => { $("diag").hidden = false; $("diag").textContent = "Test des méthodes de capture (≈10 s)…"; $("diag").textContent = JSON.stringify(await api("api/capture/diag"), null, 1); };
+$("bFF").onclick = () => api("api/capture/install", {}).then(() => note("Téléchargement de ffmpeg…"));
+$("bOpen").onclick = () => api("api/open", {});
+
+/* ---------------- galerie ---------------- */
+async function gallery() {
+  try { VIDS = await api("api/videos"); } catch (e) { return; }
+  $("galN").textContent = "· " + VIDS.length + " vidéo(s)";
+  $("gal").innerHTML = VIDS.map((v, i) => `<div class="vc ${cur && cur.file === v.file ? "sel" : ""}" data-i="${i}">
+    <div class="tg">${v.kind === "montage" ? "<span>Montage</span>" : v.kind === "clip" ? "<span>Clip</span>" : ""}${v.telePts ? "<span>📈 télémétrie</span>" : ""}${v.lib ? "<span>RSIM Dash</span>" : ""}</div>
+    ${v.thumb ? `<img loading="lazy" src="media/${encodeURIComponent(v.file.replace(/\.(mp4|webm)$/, ".jpg"))}">` : `<img alt="">`}
+    <div class="i"><b>${esc(v.car || v.game || v.file)}</b><span class="muted">${esc(v.track || "")} ${v.duration ? "· " + Math.round(v.duration) + " s" : ""} · ${(v.size / 1e6).toFixed(0)} Mo</span></div></div>`).join("") || `<div class="muted">Aucune vidéo pour l'instant.</div>`;
+  $("gal").querySelectorAll(".vc").forEach(el => el.onclick = () => openVid(VIDS[+el.dataset.i]));
+}
+
+/* ---------------- editeur ---------------- */
+const vid = $("vid"), cv = $("cv"), cx = cv.getContext("2d");
+async function rrReady() {
+  if (RR) return RR;
+  const f = $("rr");
+  for (let i = 0; i < 100 && !(f.contentWindow && f.contentWindow.RR); i++) await new Promise(r => setTimeout(r, 100));
+  const R = f.contentWindow && f.contentWindow.RR;
+  if (!R || !R.ok) throw new Error("Dashs indisponibles : lance RSIM Dash (les dashs viennent de lui)");
+  await R.fonts(); RR = R; rrDoc = f.contentDocument; return RR;
+}
+async function loadDashes() {
+  try {
+    const R = await rrReady(); DASHES = await R.list();
+    $("dSel").innerHTML = `<option value="">Choisir un dash…</option>` + DASHES.map(d => `<option value="${esc(d.id)}">${esc(d.name || d.id)}</option>`).join("");
+  } catch (e) { $("dSel").innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+async function openVid(v) {
+  cur = v; info = await api("api/video?f=" + encodeURIComponent(v.file)).catch(() => ({})) || {};
+  info.tele = info.tele || []; L = JSON.parse(JSON.stringify(info.layout || [])); selO = -1;
+  $("edCard").hidden = false; $("edT").textContent = (v.car || v.game || v.file) + (v.track ? " · " + v.track : "");
+  $("off").value = info.offset || 0; $("offV").textContent = (+info.offset || 0).toFixed(2) + " s";
+  $("vDel").hidden = !!v.lib; vid.src = "media/" + encodeURIComponent(v.file);
+  $("expInfo").textContent = info.tele.length ? `Télémétrie : ${info.tele.length} points. Même résolution et images/seconde que la vidéo, son d'origine.`
+    : "Pas de télémétrie sur cette vidéo : les dashs afficheront des valeurs vides.";
+  gallery(); try { await rrReady(); for (const o of L) await RR.dash(o.dash).catch(() => {}); } catch (e) { note(e.message); }
+  drawOvs(); $("edCard").scrollIntoView({ behavior: "smooth" });
+}
+/* telemetrie a l'instant t (interpolee : les dashs suivent l'image, meme a 60 i/s et plus) */
+const LERP = ["speed", "steer", "throttle", "brake", "clutch", "rpm", "cur"];
+function teleAt(t) {
+  const T = info && info.tele; if (!T || !T.length) return null;
+  t += +$("off").value || 0;
+  if (t <= T[0][0]) return T[0][1]; if (t >= T[T.length - 1][0]) return T[T.length - 1][1];
+  let a = 0, b = T.length - 1;
+  while (b - a > 1) { const m = (a + b) >> 1; if (T[m][0] <= t) a = m; else b = m; }
+  const [ta, fa] = T[a], [tb, fb] = T[b], k = tb > ta ? (t - ta) / (tb - ta) : 0, out = Object.assign({}, fa);
+  if (tb - ta < 0.5) for (const n of LERP) if (typeof fa[n] === "number" && typeof fb[n] === "number") out[n] = fa[n] + (fb[n] - fa[n]) * k;
+  return out;
+}
+function frameAt(t) {
+  const f = teleAt(t);
+  return Object.assign({ connected: true, game: info.game || "", car: info.car || "", track: info.track || "" }, f || {});
+}
+function ensureOcv(w, h) {
+  if (!rrDoc) return null;
+  if (!ocv || ocv.width !== w || ocv.height !== h) { ocv = RR.canvas(w, h); octx = ocv.getContext("2d"); }
+  return octx;
+}
+function draw() {
+  requestAnimationFrame(draw);
+  if (!cur || $("edCard").hidden) return;
+  const r = vid.getBoundingClientRect(), dpr = devicePixelRatio || 1, W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  cx.clearRect(0, 0, W, H);
+  const t = vid.currentTime || 0, fr = frameAt(t);
+  if (RR && ensureOcv(W, H)) { octx.clearRect(0, 0, W, H); RR.drawAll(octx, L, fr, W, H, t); cx.drawImage(ocv, 0, 0); }
+  L.forEach((o, i) => { const d = RR && RR.dash && dashSize(o); if (!d) return;
+    cx.strokeStyle = i === selO ? "#E10600" : "rgba(255,255,255,.25)"; cx.lineWidth = i === selO ? 2 : 1; cx.setLineDash([6, 5]);
+    cx.strokeRect(o.x * W, o.y * H, o.w * W, o.w * W * d.h / d.w); cx.setLineDash([]); });
+  const v = teleAt(t);
+  $("live").textContent = v ? `chrono ${fmtT(v.cur)} · rapport ${v.gear == null ? "-" : v.gear < 0 ? "R" : v.gear === 0 ? "N" : v.gear} · ${Math.round(v.speed || 0)} km/h · volant ${(v.steer || 0).toFixed(2)} · accél ${Math.round((v.throttle || 0) * 100)} % · frein ${Math.round((v.brake || 0) * 100)} % · embr ${Math.round((v.clutch || 0) * 100)} % · TC ${v.tc ?? "-"}${v.tcActive ? "●" : ""} · ABS ${v.abs ?? "-"}${v.absActive ? "●" : ""}` : "pas de télémétrie à cet instant";
+}
+let DS = {};
+function dashSize(o) { if (DS[o.dash]) return DS[o.dash]; return null; }
+async function addDash(id) {
+  if (!id) return; const R = await rrReady(); const d = await R.dash(id); DS[id] = { w: d.w, h: d.h };
+  L.push({ dash: id, name: (DASHES.find(x => x.id === id) || {}).name || id, x: 0.05, y: 0.62, w: 0.3, op: 1, page: 0 }); selO = L.length - 1; drawOvs();
+}
+$("dAdd").onclick = () => addDash($("dSel").value).catch(e => note(e.message));
+function drawOvs() {
+  L.forEach(o => { if (!DS[o.dash] && RR) RR.dash(o.dash).then(d => { DS[o.dash] = { w: d.w, h: d.h }; }).catch(() => {}); });
+  $("ovs").innerHTML = L.map((o, i) => `<div class="ov ${i === selO ? "sel" : ""}" data-i="${i}"><div class="h"><b>${esc(o.name || o.dash)}</b><button data-del="${i}" style="min-height:28px;padding:2px 9px">✕</button></div>
+    <label>Taille <input type="range" min="0.05" max="1" step="0.01" value="${o.w}" data-k="w" data-i="${i}"></label>
+    <label>Opacité <input type="range" min="0.1" max="1" step="0.05" value="${o.op}" data-k="op" data-i="${i}"></label>
+    <label>Page <input type="number" min="0" max="20" value="${o.page || 0}" data-k="page" data-i="${i}" style="width:70px"></label></div>`).join("") || `<div class="muted">Aucun dash ajouté.</div>`;
+  $("ovs").querySelectorAll("input").forEach(el => el.oninput = () => { L[+el.dataset.i][el.dataset.k] = +el.value; });
+  $("ovs").querySelectorAll("[data-del]").forEach(el => el.onclick = e => { e.stopPropagation(); L.splice(+el.dataset.del, 1); selO = -1; drawOvs(); });
+  $("ovs").querySelectorAll(".ov").forEach(el => el.onclick = () => { selO = +el.dataset.i; drawOvs(); });
+}
+/* placer a la souris : glisser = deplacer, molette = taille (le clic hors dash laisse les controles de la video) */
+function hitOv(e) {
+  const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  for (let i = L.length - 1; i >= 0; i--) { const o = L[i], d = DS[o.dash]; if (!d) continue;
+    const h = o.w * r.width * d.h / d.w / r.height; if (fx >= o.x && fx <= o.x + o.w && fy >= o.y && fy <= o.y + h) return { i, fx, fy }; }
+  return null;
+}
+$("vw").addEventListener("pointerdown", e => {
+  const h = hitOv(e); if (!h) return; e.preventDefault(); e.stopPropagation(); selO = h.i; drawOvs();
+  const o = L[h.i], dx = h.fx - o.x, dy = h.fy - o.y, r = cv.getBoundingClientRect();
+  const mv = ev => { o.x = Math.max(-0.2, Math.min(1, (ev.clientX - r.left) / r.width - dx)); o.y = Math.max(-0.2, Math.min(1, (ev.clientY - r.top) / r.height - dy)); };
+  const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up);
+}, true);
+$("vw").addEventListener("wheel", e => { const h = hitOv(e); if (!h) return; e.preventDefault(); const o = L[h.i];
+  o.w = Math.max(0.05, Math.min(1, o.w * (e.deltaY < 0 ? 1.06 : 0.94))); drawOvs(); }, { passive: false });
+$("off").oninput = () => { $("offV").textContent = (+$("off").value).toFixed(2) + " s"; };
+$("offSave").onclick = () => api("api/video/offset", { f: cur.file, offset: +$("off").value }).then(() => note("Calage gardé"));
+$("lSave").onclick = () => api("api/video/layout", { f: cur.file, layout: L }).then(r => note(r.ok ? "Dashs gardés sur cette vidéo" : "Échec"));
+async function models() { const l = await api("api/layouts").catch(() => []); $("mSel").innerHTML = `<option value="">Modèles…</option>` + l.map(m => `<option>${esc(m.name)}</option>`).join(""); models.l = l; }
+$("mNew").onclick = async () => { const n = prompt("Nom du modèle (ex. Rallye, GT3 circuit)"); if (!n) return; await api("api/layouts", { name: n, layout: L }); models(); note("Modèle enregistré"); };
+$("mLoad").onclick = async () => { const m = (models.l || []).find(x => x.name === $("mSel").value); if (!m) return; L = JSON.parse(JSON.stringify(m.layout)); for (const o of L) { try { const d = await RR.dash(o.dash); DS[o.dash] = { w: d.w, h: d.h }; } catch (e) {} } drawOvs(); };
+$("mDel").onclick = async () => { if (!$("mSel").value || !confirm("Supprimer ce modèle ?")) return; await api("api/layouts", { name: $("mSel").value, delete: true }); models(); };
+$("vDel").onclick = async () => { if (!cur || !confirm("Supprimer cette vidéo (et sa télémétrie) ?")) return; await api("api/video/delete", { f: cur.file }); cur = null; $("edCard").hidden = true; vid.removeAttribute("src"); gallery(); };
+
+/* ---------------- photo de l'image en cours ---------------- */
+$("bPh").onclick = async () => {
+  if (!vid.videoWidth) return note("Vidéo pas encore chargée");
+  const W = vid.videoWidth, H = vid.videoHeight, c = RR.canvas(W, H), g = c.getContext("2d"), t = vid.currentTime;
+  g.drawImage(vid, 0, 0, W, H); RR.drawAll(g, L, frameAt(t), W, H, t);
+  const r = await api("api/photo/upload", { name: (cur.car || "photo") + "_" + Math.round(t * 10), data: c.toDataURL("image/png"), meta: { game: info.game, car: info.car, track: info.track, from: cur.file, t } });
+  note(r.ok ? "Photo enregistrée (dossier photos)" : "Photo impossible");
+};
+
+/* ---------------- export hors temps reel ---------------- */
+let EXP = null;
+$("bExp").onclick = async () => {
+  if (EXP) return; if (!vid.videoWidth || !vid.duration) return note("Vidéo pas encore chargée");
+  if (!L.length) return note("Ajoute au moins un dash");
+  const W = vid.videoWidth, H = vid.videoHeight, fps = Math.max(1, +info.fps || 60), N = Math.floor(vid.duration * fps);
+  let x0 = W, y0 = H, x1 = 0, y1 = 0;                       // zone qui contient tous les dashs
+  for (const o of L) { const d = DS[o.dash]; if (!d) continue; const w = o.w * W, h = w * d.h / d.w;
+    x0 = Math.min(x0, o.x * W); y0 = Math.min(y0, o.y * H); x1 = Math.max(x1, o.x * W + w); y1 = Math.max(y1, o.y * H + h); }
+  x0 = Math.max(0, Math.floor(x0 / 2) * 2); y0 = Math.max(0, Math.floor(y0 / 2) * 2); x1 = Math.min(W, Math.ceil(x1)); y1 = Math.min(H, Math.ceil(y1));
+  const bw = Math.max(2, Math.ceil((x1 - x0) / 2) * 2), bh = Math.max(2, Math.ceil((y1 - y0) / 2) * 2);
+  const st = await api("api/export/start", { file: cur.file, fps, x: x0, y: y0, w: bw, h: bh, frames: N, layout: L });
+  if (!st.ok) return note(st.error || "Export impossible");
+  EXP = { id: st.id, stop: false }; $("expBox").hidden = false; $("bExp").disabled = true;
+  const c = RR.canvas(bw, bh), g = c.getContext("2d"), t0 = performance.now();
+  try {
+    for (let i = 0; i < N && !EXP.stop; i++) {
+      const t = i / fps; g.clearRect(0, 0, bw, bh); RR.drawAll(g, L, frameAt(t), W, H, t, x0, y0);
+      const blob = await new Promise(r => c.toBlob(r, "image/png"));
+      const r = await (await fetch("api/export/frame?id=" + st.id, { method: "POST", body: blob })).json();
+      if (!r.ok) throw new Error(r.error);
+      if (i % 15 === 0) { const el = (performance.now() - t0) / 1000, rate = (i + 1) / el;
+        $("expP").value = i / N; $("expT").textContent = `${i}/${N} images · ${rate.toFixed(0)} i/s · reste ≈ ${Math.round((N - i) / rate)} s · ${st.enc}`; }
+    }
+    $("expT").textContent = "Encodage de la fin…";
+    const e = await api("api/export/end", { id: st.id, cancel: EXP.stop });
+    note(e.cancel ? "Export annulé" : e.ok ? `Export terminé : ${e.file} (${e.sec} s)` : e.error);
+    if (e.ok && !e.cancel) gallery();
+  } catch (err) { await api("api/export/end", { id: st.id, cancel: true }).catch(() => {}); note("Export raté : " + err.message); }
+  EXP = null; $("expBox").hidden = true; $("bExp").disabled = false; $("expP").value = 0;
+};
+$("expX").onclick = () => { if (EXP) EXP.stop = true; };
+
+capPoll(); setInterval(capPoll, 1500); gallery(); loadDashes(); models(); requestAnimationFrame(draw);
+</script>
+</body>
+</html>
