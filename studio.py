@@ -152,7 +152,7 @@ class Studio:
             if not src or not os.path.isfile(src):
                 raise ValueError("Vidéo introuvable : %s" % c.get("file"))
             a, b = float(c["in"]), float(c["out"])
-            ins += ["-i", src]
+            ins += ["-hwaccel", "auto", "-i", src]           # decodage par la carte graphique (HEVC du telephone...)
             chain, fitc = self.framing(i, c, ow, oh, mode)
             pre = "[%d:v]trim=start=%.3f:end=%.3f,setpts=PTS-STARTPTS,fps=%d" % (k, a, b, fps)
             if chain:

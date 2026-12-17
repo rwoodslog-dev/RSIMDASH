@@ -82,7 +82,7 @@
   <button id="pDel" title="Supprimer le projet">🗑</button>
   <span class="muted" style="margin-left:10px">Format</span>
   <select id="fMode"><option value="orig">Original 16:9</option><option value="crop">TikTok 9:16 · recadré</option><option value="fit">TikTok 9:16 · fond flou</option></select>
-  <select id="fFps"><option>30</option><option selected>60</option><option>120</option></select><span class="muted">i/s</span>
+  <select id="fFps"><option value="0" selected>Natif</option><option>30</option><option>60</option><option>120</option></select><span class="muted">i/s</span>
   <span id="saved" class="muted"></span>
   <span style="flex:1"></span>
   <div id="exp"><button id="bExp" class="red">🎬 Exporter</button><progress id="expP" max="1" value="0" hidden></progress><span id="expT" class="muted"></span><button id="expX" hidden>Annuler</button></div>
@@ -152,7 +152,9 @@ const TRANS = [["none", "Coupe franche"], ["fade", "Fondu"], ["dissolve", "Fondu
 /* ====================== projet ====================== */
 let P = null, SEL = null, T = 0, PLAY = false, P0 = 0, C0 = 0, Z = 60, HIST = [], FUT = [], DIRTY = false, RR = null;
 const INFO = {};             // telemetrie + taille de chaque video source
-function blank() { return { id: "p" + Date.now(), name: "Nouveau montage", fmt: { mode: "orig", fps: 60, ow: 1920, oh: 1080 }, clips: [], music: [], ovs: [], teles: [] }; }
+/* i/s de sortie : « Natif » = celui de la 1re vidéo (pas d'images inventées = export plus rapide) */
+function efps() { if (P.fmt.fps) return P.fmt.fps; const c = P.clips[0], f = c && +(INFO[c.file] || {}).fps; return f >= 20 && f <= 240 ? Math.round(f) : 60; }
+function blank() { return { id: "p" + Date.now(), name: "Nouveau montage", fmt: { mode: "orig", fps: 0, ow: 1920, oh: 1080 }, clips: [], music: [], ovs: [], teles: [] }; }
 function outSize() { return P.fmt.mode === "orig" ? [P.fmt.ow || 1920, P.fmt.oh || 1080] : [1080, 1920]; }
 /* position des clips sur la timeline (une transition fait chevaucher le clip avec le precedent) : meme calcul que l'export */
 function lay() {
@@ -179,7 +181,7 @@ async function openProj(id) {
   const j = id ? await api("api/project?id=" + encodeURIComponent(id)).catch(() => null) : null;
   P = j && j.clips ? j : blank(); P.ovs = P.ovs || []; P.music = P.music || []; P.teles = P.teles || [];
   HIST = []; FUT = []; SEL = null; T = 0; PLAY = false;
-  $("pName").value = P.name; $("fMode").value = P.fmt.mode; $("fFps").value = String(P.fmt.fps || 60);
+  $("pName").value = P.name; $("fMode").value = P.fmt.mode; $("fFps").value = String(P.fmt.fps || 0);
   try { localStorage.setItem("rsimStudioProj", P.id); } catch (e) {}
   for (const c of P.clips) await loadInfo(c.file);
   for (const m of P.teles) await loadInfo(m.file);
@@ -451,7 +453,7 @@ function redo() { if (!FUT.length) return; HIST.push(JSON.stringify(P)); P = JSO
 $("tCut").onclick = cut; $("tDup").onclick = dup; $("tDel").onclick = del; $("tUndo").onclick = undo; $("tRedo").onclick = redo;
 addEventListener("keydown", e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  const fps = P.fmt.fps || 60;
+  const fps = efps();
   if (e.code === "Space") { e.preventDefault(); play(); }
   else if (e.code === "KeyS" && !e.ctrlKey) cut();
   else if (e.code === "KeyS" && e.ctrlKey) { e.preventDefault(); save(false); }
@@ -473,7 +475,7 @@ function inspector() {
   const it = SEL && find(SEL.k, SEL.id);
   if (!it) {
     const { total } = lay(), [OW, OH] = outSize();
-    I.innerHTML = `<h3>Projet</h3><div class="muted">${P.clips.length} clip(s) · ${P.teles.length} télémétrie(s) · ${P.music.length} son(s) · ${P.ovs.length} dash(s) · durée ${fT(total)}<br>Sortie ${OW}×${OH} à ${P.fmt.fps} i/s</div>
+    I.innerHTML = `<h3>Projet</h3><div class="muted">${P.clips.length} clip(s) · ${P.teles.length} télémétrie(s) · ${P.music.length} son(s) · ${P.ovs.length} dash(s) · durée ${fT(total)}<br>Sortie ${OW}×${OH} à ${efps()} i/s${P.fmt.fps ? "" : " (natif)"}</div>
       <p class="muted" style="margin-top:12px">Clique un bloc de la timeline pour le régler. Les bords d'un bloc se tirent pour raccourcir. Glisse un clip pour changer l'ordre.</p>
       <p class="muted">Vidéo du téléphone + dash : « ＋ Vidéo » (ou glisse le fichier), puis « ＋ Télémétrie + son » et cale-la sous la vidéo. Les dashs suivent alors cette télémétrie.</p>
       <p class="muted">Transitions : choisis un clip (pas le premier) puis la transition « avec le clip d'avant ».</p>`;
@@ -526,7 +528,7 @@ function inspector() {
     if (a === "atplay") { if (SEL.k === "o") { const len = it.end - it.start; it.start = T; it.end = T + len; } else it.start = T; }
     if (a === "endhere" && T > it.start) it.end = T;
     if (a === "clap") { const cl = (INFO[it.file] || {}).claps || []; if (cl.length) it.start = T - (cl[0] - it.in); }
-    const nud = { n10: -0.1, n1: -1 / (P.fmt.fps || 60), p1: 1 / (P.fmt.fps || 60), p10: 0.1 }[a]; if (nud) it.start += nud;
+    const nud = { n10: -0.1, n1: -1 / efps(), p1: 1 / efps(), p10: 0.1 }[a]; if (nud) it.start += nud;
     if (SEL.k === "t" && it.start < 0) { it.in = Math.min(it.out - 0.1, it.in - it.start); it.start = 0; }
     if (a === "whole") { it.start = 0; it.end = Math.max(0.5, lay().total); }
     if (a === "speedup") { dup(); return; }
@@ -671,25 +673,29 @@ $("bExp").onclick = async () => {
   if (DIRTY) await save();
   play(false);
   if (P.ovs.length) try { await rrReady(); } catch (e) { return note(e.message); }
-  const [OW, OH] = outSize(), fps = P.fmt.fps || 60, N = Math.floor(total * fps);
+  for (const c of P.clips) await loadInfo(c.file);
+  const [OW, OH] = outSize(), fps = efps(), dfps = fps > 30 ? fps / Math.ceil(fps / 30) : fps, N = Math.floor(total * dfps);   // dashs a 30 i/s max : 2x moins d'images
   let x0 = OW, y0 = OH, x1 = 0, y1 = 0;
   for (const o of P.ovs) { const b = RR && RR.bounds(o, OW, OH); if (!b) continue; x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); }
   x0 = Math.max(0, Math.floor(x0 / 2) * 2); y0 = Math.max(0, Math.floor(y0 / 2) * 2); x1 = Math.min(OW, Math.ceil(x1)); y1 = Math.min(OH, Math.ceil(y1));
   const has = P.ovs.length > 0 && x1 > x0 && y1 > y0, bw = has ? Math.max(2, Math.ceil((x1 - x0) / 2) * 2) : 0, bh = has ? Math.max(2, Math.ceil((y1 - y0) / 2) * 2) : 0;
-  const proj = clone(P); proj.fmt.ow = OW; proj.fmt.oh = OH;
-  const s = await api("api/project/export", { project: proj, x: has ? x0 : 0, y: has ? y0 : 0, w: bw, h: bh, frames: N });
+  const proj = clone(P); proj.fmt.ow = OW; proj.fmt.oh = OH; proj.fmt.fps = fps;
+  const s = await api("api/project/export", { project: proj, x: has ? x0 : 0, y: has ? y0 : 0, w: bw, h: bh, frames: N, dfps });
   if (!s.ok) return note(s.error || "Export impossible", 5000);
   EXP = { id: s.id, stop: false }; $("expP").hidden = false; $("expX").hidden = false; $("bExp").disabled = true;
   const t0 = performance.now();
   try {
     if (has) {
       const c = RR.canvas(bw, bh), g = c.getContext("2d");
+      let chain = Promise.resolve(), inflight = 0;            // l'image suivante se dessine pendant l'envoi des precedentes (ordre garde)
+      const send = blob => { inflight++; chain = chain.then(async () => { const r = await (await fetch("api/export/frame?id=" + s.id, { method: "POST", body: blob })).json(); inflight--; if (!r.ok) throw new Error(r.error); }); };
       for (let i = 0; i < N && !EXP.stop; i++) {
-        const t = i / fps; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); RR.drawAll(g, ovsAt(t), frameAt(t, LL), OW, OH, t, x0, y0);
+        const t = i / dfps; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, bw, bh); RR.drawAll(g, ovsAt(t), frameAt(t, LL), OW, OH, t, x0, y0);
         const blob = await new Promise(r => c.toBlob(r, "image/png"));
-        const r = await (await fetch("api/export/frame?id=" + s.id, { method: "POST", body: blob })).json(); if (!r.ok) throw new Error(r.error);
+        send(blob); if (inflight > 6) await chain;
         if (i % 15 === 0) { const el = (performance.now() - t0) / 1000, rate = (i + 1) / el; $("expP").value = i / N; $("expT").textContent = `${Math.round(i / N * 100)} % · reste ≈ ${Math.round((N - i) / rate)} s`; }
       }
+      await chain;
     } else $("expT").textContent = "Assemblage et encodage…";
     $("expT").textContent = "Encodage de la fin…";
     const e = await api("api/export/end", { id: s.id, cancel: EXP.stop });

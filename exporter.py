@@ -27,7 +27,7 @@ class Exporter:
         ok = self.cap.probe_cache or []
         if any(p.endswith("amf") or p.endswith("amfrgb") for p in ok):
             # qualite constante elevee (QP 18) : pas de perte visible par rapport a la video d'origine
-            return ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "quality", "-rc", "cqp",
+            return ["-c:v", "h264_amf", "-usage", "transcoding", "-quality", "balanced", "-rc", "cqp",
                     "-qp_i", "18", "-qp_p", "18", "-bf", "0", "-pix_fmt", "nv12"], "AMD AMF"
         if any(p.endswith("nvenc") for p in ok):
             return ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "constqp", "-qp", "18"], "NVENC"
@@ -122,7 +122,8 @@ class Exporter:
             with open(script, "w", encoding="utf-8") as f:
                 f.write(fc)
             enc, enc_name = self.encoder()
-            pipe = ["-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "pipe:0"] if ov else []
+            dfps = float(d.get("dfps") or fps)                  # images des dashs (30 i/s max), repetees sur la video
+            pipe = ["-f", "image2pipe", "-framerate", "%.3f" % dfps, "-c:v", "png", "-i", "pipe:0"] if ov else []
             cmd = [self.cap.ffmpeg, "-hide_banner", "-y", "-loglevel", "error", "-stats", "-stats_period", "0.5"] + ins + pipe + \
                   [self._fc_opt(), script, "-map", "[vout]", "-map", "[aout]"] + enc + \
                   ["-c:a", "aac", "-b:a", "192k", "-r", str(fps), "-t", "%.3f" % total, "-movflags", "+faststart", out]
