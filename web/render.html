@@ -57,8 +57,8 @@ window.RR = {
   },
   canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; },
   /* miniature (image) d'un dash ou d'un element, avec les donnees de demo */
-  thumb(d, W = 320, H = 180) {
-    const c = this.canvas(W, H), g = c.getContext("2d"), k = Math.min(W / d.w, H / d.h);
+  thumb(d, W = 480, H = 270) {
+    const c = this.canvas(W, H), g = c.getContext("2d"), k = Math.min(W / d.w, H / d.h) * 0.94;   // l'element entier, avec une petite marge
     g.fillStyle = "#16181d"; g.fillRect(0, 0, W, H);
     g.setTransform(k, 0, 0, k, (W - d.w * k) / 2, (H - d.h * k) / 2);
     try { RSIMC.draw(g, clone(SAMPLE), d, 0, 1); } catch (e) {}

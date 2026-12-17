@@ -61,10 +61,11 @@
   .dlg .hd { display:flex; gap:8px; align-items:center; padding:12px; border-bottom:1px solid var(--b); }
   .dlg .tabs { display:flex; gap:6px; padding:8px 12px; flex-wrap:wrap; border-bottom:1px solid var(--b); }
   .dlg .tabs button { min-height:28px; padding:3px 10px; font-size:12px; }
-  .dlg .items { flex:1; overflow:auto; padding:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px; align-content:start; }
-  .it { background:var(--p2); border:1px solid var(--b); border-radius:10px; overflow:hidden; cursor:pointer; font-size:12px; }
+  .dlg .items { flex:1; min-height:0; overflow:auto; padding:12px; display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows:max-content; gap:12px; align-content:start; }
+  .it { background:var(--p2); border:1px solid var(--b); border-radius:10px; overflow:hidden; cursor:pointer; font-size:12px; min-height:max-content; }
   .it:hover { border-color:var(--a); }
-  .it img { width:100%; aspect-ratio:16/9; object-fit:contain; display:block; background:#16181d; }
+  .it img { width:100%; height:auto; min-height:120px; aspect-ratio:16/9; object-fit:contain; display:block; background:#16181d; }
+  .it img[src=""] { background:#16181d linear-gradient(90deg,#16181d,#1f232b,#16181d); }
   .it div { padding:6px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .note { position:fixed; left:50%; bottom:300px; transform:translateX(-50%); z-index:60; background:#111; border:1px solid #333; padding:8px 14px; border-radius:10px; font-weight:700; }
   #exp { display:flex; align-items:center; gap:8px; } #exp progress { width:160px; }
