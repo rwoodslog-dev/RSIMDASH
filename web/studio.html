@@ -245,15 +245,15 @@ function syncMusic(t) {
     a.volume = Math.max(0, Math.min(1, g));
     if (Math.abs(a.currentTime - ts) > 0.3) a.currentTime = ts; if (a.paused) a.play().catch(() => {});
   }
-  for (const m of P.teles) {                          // son du jeu de la piste Telemetrie + son
-    if (!m.audio) continue;
-    let a = AUD["t" + m.id]; if (!a) { a = AUD["t" + m.id] = new Audio("media/" + encodeURIComponent(m.audio)); a.preload = "auto"; }
+  for (const m of P.teles) for (const [key, f, vol] of [["t" + m.id, m.audio, m.vol], ["u" + m.id, m.mic, m.micVol]]) {   // son du jeu + micro
+    if (!f) continue;
+    let a = AUD[key]; if (!a) { a = AUD[key] = new Audio("media/" + encodeURIComponent(f)); a.preload = "auto"; }
     const on = t >= m.start && t < m.start + m.out - m.in;
     if (!on || !PLAY) { if (!a.paused) a.pause(); continue; }
-    a.volume = Math.max(0, Math.min(1, m.vol ?? 1)); const ts = m.in + (t - m.start);
+    a.volume = Math.max(0, Math.min(1, vol ?? 1)); const ts = m.in + (t - m.start);
     if (Math.abs(a.currentTime - ts) > 0.3) a.currentTime = ts; if (a.paused) a.play().catch(() => {});
   }
-  for (const id in AUD) if (!P.music.some(m => m.id === id) && !P.teles.some(m => "t" + m.id === id)) { AUD[id].pause(); delete AUD[id]; }
+  for (const id in AUD) if (!P.music.some(m => m.id === id) && !P.teles.some(m => "t" + m.id === id || "u" + m.id === id)) { AUD[id].pause(); delete AUD[id]; }
 }
 /* cadrage d'un clip dans l'image de sortie (meme calcul que studio.py) */
 function fitOf(c) { return c.fit || (P.fmt.mode === "fit" ? "fit" : P.fmt.mode === "crop" ? "crop" : "contain"); }
@@ -405,7 +405,7 @@ function render() {
   // telemetrie + son
   const lt = lanesOf(P.teles, m => m.start, m => m.start + m.out - m.in), hT = Math.max(40, lt.n * 34 + 8);
   $("lT").style.height = hT + "px"; $("hTe").style.height = hT + "px";
-  $("lT").innerHTML = P.teles.map(m => `<div class="blk t ${SEL && SEL.k === "t" && SEL.id === m.id ? "sel" : ""}" data-k="t" data-id="${m.id}" style="left:${m.start * Z}px;width:${Math.max(6, (m.out - m.in) * Z)}px;top:${4 + lt.map[m.id] * 34}px;height:30px"><span class="n">📈${m.audio ? "🔊" : ""} ${esc(m.name || m.file)}${m.audio && (m.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
+  $("lT").innerHTML = P.teles.map(m => `<div class="blk t ${SEL && SEL.k === "t" && SEL.id === m.id ? "sel" : ""}" data-k="t" data-id="${m.id}" style="left:${m.start * Z}px;width:${Math.max(6, (m.out - m.in) * Z)}px;top:${4 + lt.map[m.id] * 34}px;height:30px"><span class="n">📈${m.audio ? "🔊" : ""}${m.mic ? "🎙" : ""} ${esc(m.name || m.file)}${m.audio && (m.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
   // dashs
   const lo = lanesOf(P.ovs, o => o.start, o => o.end), hO = Math.max(40, lo.n * 30 + 8);
   $("lO").style.height = hO + "px"; $("hOv").style.height = hO + "px";
@@ -552,11 +552,11 @@ function inspector() {
       <div style="display:flex;gap:6px;margin-top:8px"><button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button><button data-act="speedup" title="Dupliquer">⧉</button></div>`;
   } else if (SEL.k === "t") {
     const inf = INFO[it.file] || {}, cl = inf.claps || [];
-    I.innerHTML = `<h3>📈 ${esc(it.name || it.file)}</h3><div class="muted">${(inf.tele || []).length} points · ${it.audio ? "🔊 son du jeu" : "pas de son"} · les dashs suivent cette télémétrie</div>
+    I.innerHTML = `<h3>📈 ${esc(it.name || it.file)}</h3><div class="muted">${(inf.tele || []).length} points · ${it.audio ? "🔊 son du jeu" : "pas de son"}${it.mic ? " · 🎙 micro" : ""} · les dashs suivent cette télémétrie</div>
       <div class="g2" style="margin-top:8px">${num("Commence à (s)", "start", it.start)}${num("Début (s)", "in", it.in)}${num("Fin (s)", "out", it.out)}</div>
-      ${it.audio ? rng("Volume du son", "vol", 0, 2, 0.05, it.vol ?? 1) : ""}
+      ${it.audio ? rng("Volume du son du jeu", "vol", 0, 2, 0.05, it.vol ?? 1) : ""}${it.mic ? rng("Volume du micro", "micVol", 0, 2, 0.05, it.micVol ?? 1) : ""}
       <p class="muted" style="margin-top:10px">Calage : glisse le bloc sous la vidéo, ou mets la tête de lecture sur ${cl.length ? "le bip / flash du début dans ta vidéo" : "un repère de ta vidéo"} et clique.</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${cl.length ? `<button data-act="clap">🔔 Le bip est ici</button>` : ""}<button data-act="atplay">Commencer ici</button>${it.audio ? `<button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>` : ""}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${cl.length ? `<button data-act="clap">🔔 Le bip est ici</button>` : ""}<button data-act="atplay">Commencer ici</button>${it.mic ? `<button data-act="mutemic">${(it.micVol ?? 1) === 0 ? "🎙 Remettre le micro" : "🔇 Couper le micro"}</button>` : ""}${it.audio ? `<button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>` : ""}</div>
       <div style="display:flex;gap:6px;margin-top:6px"><button data-act="n10">−0,1 s</button><button data-act="n1">−1 image</button><button data-act="p1">+1 image</button><button data-act="p10">+0,1 s</button></div>`;
   } else if (SEL.k === "m") {
     I.innerHTML = `<h3>🎵 ${esc(it.file)}</h3>
@@ -589,6 +589,7 @@ function inspector() {
     if (a === "mute") it.vol = (it.vol ?? 1) === 0 ? 1 : 0;
     if (a === "atplay") { if (SEL.k === "o") { const len = it.end - it.start; it.start = T; it.end = T + len; } else it.start = T; }
     if (a === "endhere" && T > it.start) it.end = T;
+    if (a === "mutemic") it.micVol = (it.micVol ?? 1) === 0 ? 1 : 0;
     if (a === "uncrop") { delete it.cl; delete it.cr; delete it.ct; delete it.cb; }
     if (a === "clap") { const cl = (INFO[it.file] || {}).claps || []; if (cl.length) it.start = T - (cl[0] - it.in); }
     const nud = { n10: -0.1, n1: -1 / efps(), p1: 1 / efps(), p10: 0.1 }[a]; if (nud) it.start += nud;
@@ -661,9 +662,9 @@ $("mFile").onchange = async () => { for (const f of $("mFile").files) { note("Im
 $("aTel").onclick = async () => {
   const l = await api("api/teles").catch(() => []);
   dlg("Ajouter télémétrie + son (sous la vidéo, à calage manuel)", [["Enregistrements RSIM Dash", l.map(m => ({ key: "t:" + m.file, noimg: true,
-    name: (m.car || m.game || m.file) + (m.audio ? " 🔊" : ""), sub: `${m.track || ""} ${new Date(m.mtime * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ${Math.round(m.duration || 0)} s · ${m.points} pts${m.audio ? " · son" : " · sans son"}`,
+    name: (m.car || m.game || m.file) + (m.audio ? " 🔊" : "") + (m.mic ? " 🎙" : ""), sub: `${m.track || ""} ${new Date(m.mtime * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ${Math.round(m.duration || 0)} s · ${m.points} pts${m.audio ? " · son" : " · sans son"}${m.mic ? " + micro" : ""}`,
     add: async () => { await loadInfo(m.file); const d = +m.duration || 1; snap();
-      P.teles.push({ id: uid(), file: m.file, audio: m.audio || "", name: m.car || m.game || m.file, start: 0, in: 0, out: d, dur: d, vol: 1 });
+      P.teles.push({ id: uid(), file: m.file, audio: m.audio || "", mic: m.mic || "", micVol: 1, name: m.car || m.game || m.file, start: 0, in: 0, out: d, dur: d, vol: 1 });
       SEL = { k: "t", id: P.teles[P.teles.length - 1].id }; render();
       note("Télémétrie ajoutée : cale-la sous ta vidéo (bouton « 🔔 Le bip est ici » ou glisse le bloc)", 5000); } }))]],
     `<span class="muted">Dans RSIM Dash : Capture vidéo › « 📈 Télémétrie + son »</span>`);

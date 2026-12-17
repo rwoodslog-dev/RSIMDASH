@@ -931,7 +931,10 @@ class Capture:
             aud = info.get("audio") or ""
             if aud and not os.path.isfile(os.path.join(os.path.dirname(p), aud)):
                 aud = ""
-            out.append({"file": os.path.basename(p), "audio": aud, "points": len(tele), "duration": info.get("duration") or (tele[-1][0] if tele else 0),
+            mic = info.get("mic") or ""
+            if mic and not os.path.isfile(os.path.join(os.path.dirname(p), mic)):
+                mic = ""
+            out.append({"file": os.path.basename(p), "audio": aud, "mic": mic, "points": len(tele), "duration": info.get("duration") or (tele[-1][0] if tele else 0),
                         "game": info.get("game", ""), "car": info.get("car", ""), "track": info.get("track", ""), "claps": info.get("claps") or [],
                         "mtime": int(os.path.getmtime(p))})
         return out

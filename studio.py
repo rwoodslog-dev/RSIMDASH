@@ -181,9 +181,14 @@ class Studio:
                 total += lens[i]
             cv, ca = "vx%d" % i, "ax%d" % i
         mix = ["[%s]" % ca]
-        for j, m in enumerate(proj.get("teles") or []):     # son du jeu enregistre avec la telemetrie (piste Telemetrie + son)
-            mp = self.cap.safe(m.get("audio")) if m.get("audio") else None
-            vol = max(0.0, float(m.get("vol") if m.get("vol") is not None else 1))
+        tracks = []                                          # son du jeu (+ micro) enregistres avec la telemetrie (piste Telemetrie + son)
+        for m in proj.get("teles") or []:
+            tracks.append(dict(m, _f=m.get("audio"), _v=m.get("vol")))
+            if m.get("mic"):
+                tracks.append(dict(m, _f=m.get("mic"), _v=m.get("micVol")))
+        for j, m in enumerate(tracks):
+            mp = self.cap.safe(m.get("_f")) if m.get("_f") else None
+            vol = max(0.0, float(m.get("_v") if m.get("_v") is not None else 1))
             if not mp or not os.path.isfile(mp) or vol <= 0:
                 continue
             a, b = float(m.get("in") or 0), float(m.get("out") or 0)
