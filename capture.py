@@ -779,6 +779,77 @@ class Capture:
             self.run(["-y", "-loglevel", "error", "-ss", "1", "-i", out, "-frames:v", "1", "-vf", "scale=480:-2", os.path.splitext(out)[0] + ".jpg"], 30)
         return os.path.basename(out)
 
+    IMPORT_EXT = (".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".wmv", ".flv", ".mts", ".m2ts", ".ts", ".3gp")
+
+    def video_import(self, name, rfile, n):
+        """Video venue de l'exterieur (telephone, camera, autre logiciel...) : copiee par morceaux dans videos/,
+        convertie en MP4 H.264/AAC si le navigateur ne sait pas la lire, puis .json + miniature comme les autres videos."""
+        def drain(left):
+            while left > 0:
+                left -= len(rfile.read(min(1 << 20, left)) or b"\0" * left)
+        ext = os.path.splitext(name or "")[1].lower()
+        if ext not in self.IMPORT_EXT:
+            drain(n)
+            return {"ok": False, "error": "Format non pris en charge (mp4, mov, mkv, avi, webm, m4v, wmv, flv, mts, ts, 3gp)"}
+        stem = os.path.splitext(os.path.basename(name))[0]
+        base = os.path.join(self.folder, time.strftime("%Y-%m-%d_%H-%M-%S") + "_" + slug(stem))
+        tmp = base + ".import" + ext
+        left = n
+        try:
+            with open(tmp, "wb") as f:
+                while left > 0:
+                    chunk = rfile.read(min(1 << 20, left))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    left -= len(chunk)
+        except OSError as e:
+            return {"ok": False, "error": "Ecriture impossible : %s" % e}
+        if left > 0:
+            os.remove(tmp)
+            return {"ok": False, "error": "Envoi interrompu"}
+        if not self.ffmpeg:
+            if ext in (".mp4", ".webm"):                     # sans ffmpeg : on garde tel quel (pas de miniature)
+                out = base + ext
+                os.replace(tmp, out)
+                with open(base + ".json", "w", encoding="utf-8") as f:
+                    json.dump({"kind": "import", "start": int(time.time()), "car": stem, "tele": [], "file": os.path.basename(out)}, f, ensure_ascii=False)
+                return {"ok": True, "file": os.path.basename(out), "converted": False}
+            os.remove(tmp)
+            return {"ok": False, "error": "ffmpeg introuvable : Montage > Réglages > Installer ffmpeg"}
+        _, err = self.run(["-i", tmp], 60)
+        vline = (re.search(r"Stream #\S+.*Video: .*", err) or [""])[0]
+        v = (re.search(r"Video: (\w+)", vline) or [None, ""])[1]
+        a = (re.search(r"Stream #\S+.*Audio: (\w+)", err) or [None, None])[1]
+        if not v:
+            os.remove(tmp)
+            return {"ok": False, "error": "Aucune image vidéo dans ce fichier"}
+        direct = (ext in (".mp4", ".m4v") and v == "h264" and "yuv420p" in vline and a in (None, "aac")) or (ext == ".webm" and v in ("vp8", "vp9", "av1"))
+        converted = not direct
+        if direct:
+            out = base + (".webm" if ext == ".webm" else ".mp4")
+            os.replace(tmp, out)
+        else:
+            out = base + ".mp4"
+            code, err2 = self.run(["-y", "-loglevel", "error", "-i", tmp, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                                   "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], 7200)
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            if code != 0 or not os.path.isfile(out):
+                return {"ok": False, "error": "Conversion impossible : " + err2.strip()[-200:]}
+        _, err = self.run(["-i", out], 60)
+        m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
+        dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
+        fm = re.search(r"([\d.]+) fps", err)
+        with open(base + ".json", "w", encoding="utf-8") as f:
+            json.dump({"kind": "import", "start": int(time.time()), "car": stem, "duration": round(dur, 2), "fps": int(round(float(fm[1]))) if fm else 0,
+                       "offset": 0.0, "tele": [], "file": os.path.basename(out)}, f, ensure_ascii=False, separators=(",", ":"))
+        self.run(["-y", "-loglevel", "error", "-ss", "1" if dur > 2 else "0", "-i", out, "-frames:v", "1", "-vf", "scale=480:-2", base + ".jpg"], 30)
+        print("  > Video importee : %s (%s)" % (os.path.basename(out), "convertie" if converted else "copiee"))
+        return {"ok": True, "file": os.path.basename(out), "converted": converted}
+
     # ------------------------------------------------------------ bibliotheque
     def libs(self):
         out = []
@@ -786,6 +857,27 @@ class Capture:
             d = d.strip()
             if d and os.path.isdir(d) and os.path.normcase(os.path.abspath(d)) != os.path.normcase(os.path.abspath(self.folder)):
                 out.append(d)
+        return out
+
+    def tele_list(self):
+        """Enregistrements « telemetrie + son » de RSIM Dash (*_telemetrie.json, son .m4a a cote) pour le Studio."""
+        out = []
+        files = glob.glob(os.path.join(self.folder, "*_telemetrie.json"))
+        for d in self.libs():
+            files += glob.glob(os.path.join(d, "*_telemetrie.json"))
+        for p in sorted(files, key=os.path.getmtime, reverse=True):
+            try:
+                with open(p, encoding="utf-8") as f:
+                    info = json.load(f)
+            except Exception:
+                continue
+            tele = info.pop("tele", None) or []
+            aud = info.get("audio") or ""
+            if aud and not os.path.isfile(os.path.join(os.path.dirname(p), aud)):
+                aud = ""
+            out.append({"file": os.path.basename(p), "audio": aud, "points": len(tele), "duration": info.get("duration") or (tele[-1][0] if tele else 0),
+                        "game": info.get("game", ""), "car": info.get("car", ""), "track": info.get("track", ""), "claps": info.get("claps") or [],
+                        "mtime": int(os.path.getmtime(p))})
         return out
 
     def list(self):

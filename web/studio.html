@@ -50,7 +50,7 @@
   .blk .e { position:absolute; top:0; bottom:0; width:8px; cursor:ew-resize; background:rgba(255,255,255,.12); }
   .blk .e.l { left:0; } .blk .e.r { right:0; }
   .blk.v { background:var(--vc); background-size:auto 100%; background-repeat:repeat-x; }
-  .blk.o { background:var(--oc); } .blk.m { background:var(--mc); }
+  .blk.o { background:var(--oc); } .blk.m { background:var(--mc); } .blk.t { background:#1f6f5c; }
   .blk .tx { position:absolute; left:0; top:0; bottom:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.35) 0 6px, rgba(255,255,255,.08) 6px 12px); }
   .blk .wv { position:absolute; left:0; right:0; bottom:2px; height:45%; opacity:.6; }
   .ph { position:absolute; top:0; bottom:0; width:2px; background:var(--a); pointer-events:none; z-index:5; }
@@ -101,6 +101,7 @@
 <div class="tl" style="--h:52px">
   <div class="tlb">
     <button id="aVid" class="red">＋ Vidéo</button>
+    <button id="aTel">＋ Télémétrie + son</button>
     <button id="aMus">＋ Musique / son</button>
     <button id="aOv">＋ Dash, overlay, élément</button>
     <span style="width:12px"></span>
@@ -112,10 +113,11 @@
     <span class="muted">Zoom</span><button id="zOut">−</button><button id="zIn">＋</button><button id="zFit">Tout voir</button>
   </div>
   <div class="tlw">
-    <div class="heads"><div class="rh"></div><div>🎬 Vidéo</div><div id="hOv">🧩 Dashs</div><div id="hMu">🎵 Musique</div></div>
+    <div class="heads"><div class="rh"></div><div>🎬 Vidéo</div><div id="hTe">📈 Télém. + son</div><div id="hOv">🧩 Dashs</div><div id="hMu">🎵 Musique</div></div>
     <div class="sc" id="sc"><div class="lanes" id="lanes">
       <div class="ruler" id="ruler"></div>
       <div class="lane" id="lV"></div>
+      <div class="lane" id="lT"></div>
       <div class="lane" id="lO"></div>
       <div class="lane" id="lM"></div>
       <div class="ph" id="ph"></div>
@@ -129,6 +131,7 @@
   <div class="tabs" id="dTabs"></div>
   <div class="items" id="dItems"></div>
 </div></div>
+<input type="file" id="vFile" accept="video/*,.mp4,.mov,.mkv,.avi,.webm,.m4v,.wmv,.flv,.mts,.m2ts,.ts,.3gp" multiple hidden>
 <input type="file" id="mFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus" multiple hidden>
 <video id="v0" playsinline preload="auto" hidden></video><video id="v1" playsinline preload="auto" hidden></video>
 <iframe id="rr" src="r/render.html" title="rendu"></iframe>
@@ -148,7 +151,7 @@ const TRANS = [["none", "Coupe franche"], ["fade", "Fondu"], ["dissolve", "Fondu
 /* ====================== projet ====================== */
 let P = null, SEL = null, T = 0, PLAY = false, P0 = 0, C0 = 0, Z = 60, HIST = [], FUT = [], DIRTY = false, RR = null;
 const INFO = {};             // telemetrie + taille de chaque video source
-function blank() { return { id: "p" + Date.now(), name: "Nouveau montage", fmt: { mode: "orig", fps: 60, ow: 1920, oh: 1080 }, clips: [], music: [], ovs: [] }; }
+function blank() { return { id: "p" + Date.now(), name: "Nouveau montage", fmt: { mode: "orig", fps: 60, ow: 1920, oh: 1080 }, clips: [], music: [], ovs: [], teles: [] }; }
 function outSize() { return P.fmt.mode === "orig" ? [P.fmt.ow || 1920, P.fmt.oh || 1080] : [1080, 1920]; }
 /* position des clips sur la timeline (une transition fait chevaucher le clip avec le precedent) : meme calcul que l'export */
 function lay() {
@@ -173,11 +176,12 @@ async function projList() {
 }
 async function openProj(id) {
   const j = id ? await api("api/project?id=" + encodeURIComponent(id)).catch(() => null) : null;
-  P = j && j.clips ? j : blank(); P.ovs = P.ovs || []; P.music = P.music || [];
+  P = j && j.clips ? j : blank(); P.ovs = P.ovs || []; P.music = P.music || []; P.teles = P.teles || [];
   HIST = []; FUT = []; SEL = null; T = 0; PLAY = false;
   $("pName").value = P.name; $("fMode").value = P.fmt.mode; $("fFps").value = String(P.fmt.fps || 60);
   try { localStorage.setItem("rsimStudioProj", P.id); } catch (e) {}
   for (const c of P.clips) await loadInfo(c.file);
+  for (const m of P.teles) await loadInfo(m.file);
   try { await rrReady(); for (const o of P.ovs) if (o.dash) await RR.dash(o.dash).catch(() => {}); } catch (e) {}
   projList(); render(); zFit();
 }
@@ -191,7 +195,7 @@ $("fFps").onchange = () => { snap(); P.fmt.fps = +$("fFps").value; };
 async function loadInfo(file) {
   if (INFO[file]) return INFO[file];
   const j = await api("api/video?f=" + encodeURIComponent(file)).catch(() => ({})) || {};
-  INFO[file] = { tele: j.tele || [], off: +j.offset || 0, game: j.game || "", car: j.car || "", track: j.track || "", fps: j.fps };
+  INFO[file] = { tele: j.tele || [], off: +j.offset || 0, claps: j.claps || [], audio: j.audio || "", game: j.game || "", car: j.car || "", track: j.track || "", fps: j.fps };
   return INFO[file];
 }
 
@@ -228,7 +232,15 @@ function syncMusic(t) {
     a.volume = Math.max(0, Math.min(1, g));
     if (Math.abs(a.currentTime - ts) > 0.3) a.currentTime = ts; if (a.paused) a.play().catch(() => {});
   }
-  for (const id in AUD) if (!P.music.some(m => m.id === id)) { AUD[id].pause(); delete AUD[id]; }
+  for (const m of P.teles) {                          // son du jeu de la piste Telemetrie + son
+    if (!m.audio) continue;
+    let a = AUD["t" + m.id]; if (!a) { a = AUD["t" + m.id] = new Audio("media/" + encodeURIComponent(m.audio)); a.preload = "auto"; }
+    const on = t >= m.start && t < m.start + m.out - m.in;
+    if (!on || !PLAY) { if (!a.paused) a.pause(); continue; }
+    a.volume = Math.max(0, Math.min(1, m.vol ?? 1)); const ts = m.in + (t - m.start);
+    if (Math.abs(a.currentTime - ts) > 0.3) a.currentTime = ts; if (a.paused) a.play().catch(() => {});
+  }
+  for (const id in AUD) if (!P.music.some(m => m.id === id) && !P.teles.some(m => "t" + m.id === id)) { AUD[id].pause(); delete AUD[id]; }
 }
 /* cadrage d'un clip dans l'image de sortie (meme calcul que studio.py) */
 function fitOf(c) { return c.fit || (P.fmt.mode === "fit" ? "fit" : P.fmt.mode === "crop" ? "crop" : "contain"); }
@@ -277,6 +289,8 @@ function teleAt(inf, t) {
   return o;
 }
 function frameAt(t, L_) {
+  const tl = P.teles.filter(m => t >= m.start && t < m.start + m.out - m.in).pop();   // piste Telemetrie + son : prioritaire
+  if (tl) { const inf = INFO[tl.file] || {}; return Object.assign({ connected: true, game: inf.game, car: inf.car, track: inf.track }, teleAt(Object.assign({}, inf, { off: 0 }), tl.in + (t - tl.start)) || {}); }
   const segs = (L_ || lay().L).filter(s => t >= s.s && t < s.e), seg = segs[segs.length - 1];
   if (!seg) return { connected: true };
   const inf = INFO[seg.c.file] || {};
@@ -349,6 +363,10 @@ function render() {
   $("lV").style.height = "52px";
   $("lV").innerHTML = LL.map(s => `<div class="blk v ${SEL && SEL.k === "v" && SEL.id === s.c.id ? "sel" : ""}" data-k="v" data-id="${s.c.id}" style="left:${s.s * Z}px;width:${Math.max(6, s.len * Z)}px;height:44px;background-image:url('media/${encodeURIComponent(s.c.file.replace(/\.(mp4|webm)$/i, ".jpg"))}')">
     ${s.d ? `<div class="tx" style="width:${s.d * Z}px" title="Transition"></div>` : ""}<span class="n">${esc(s.c.name || s.c.file)}${(s.c.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
+  // telemetrie + son
+  const lt = lanesOf(P.teles, m => m.start, m => m.start + m.out - m.in), hT = Math.max(40, lt.n * 34 + 8);
+  $("lT").style.height = hT + "px"; $("hTe").style.height = hT + "px";
+  $("lT").innerHTML = P.teles.map(m => `<div class="blk t ${SEL && SEL.k === "t" && SEL.id === m.id ? "sel" : ""}" data-k="t" data-id="${m.id}" style="left:${m.start * Z}px;width:${Math.max(6, (m.out - m.in) * Z)}px;top:${4 + lt.map[m.id] * 34}px;height:30px"><span class="n">📈${m.audio ? "🔊" : ""} ${esc(m.name || m.file)}${m.audio && (m.vol ?? 1) === 0 ? " 🔇" : ""}</span><div class="e l"></div><div class="e r"></div></div>`).join("");
   // dashs
   const lo = lanesOf(P.ovs, o => o.start, o => o.end), hO = Math.max(40, lo.n * 30 + 8);
   $("lO").style.height = hO + "px"; $("hOv").style.height = hO + "px";
@@ -360,10 +378,11 @@ function render() {
   document.querySelectorAll(".blk").forEach(b => b.onpointerdown = blkDown);
   inspector();
 }
-const find = (k, id) => (k === "v" ? P.clips : k === "o" ? P.ovs : P.music).find(x => x.id === id);
+const arrOf = k => k === "v" ? P.clips : k === "o" ? P.ovs : k === "t" ? P.teles : P.music;
+const find = (k, id) => arrOf(k).find(x => x.id === id);
 function blkDown(e) {
   e.stopPropagation(); const b = e.currentTarget, k = b.dataset.k, id = b.dataset.id, it = find(k, id), edge = e.target.classList.contains("e") ? (e.target.classList.contains("l") ? "l" : "r") : "";
-  SEL = { k, id }; snap(); const x0 = e.clientX, o = clone(it), dur = k === "v" ? (it.dur || 1e9) : k === "m" ? (it.dur || 1e9) : 1e9;
+  SEL = { k, id }; snap(); const x0 = e.clientX, o = clone(it), dur = k === "v" || k === "m" || k === "t" ? (it.dur || 1e9) : 1e9;
   document.querySelectorAll(".blk").forEach(x => x.classList.toggle("sel", x === b)); inspector();
   let moved = false;
   const C0L = lay().L.map(x => ({ id: x.c.id, c: x.s + x.len / 2 }));
@@ -391,7 +410,7 @@ function blkDown(e) {
 }
 $("ruler").onpointerdown = e => { const r = $("lanes").getBoundingClientRect(); const go = ev => seek((ev.clientX - r.left) / Z); go(e);
   const up = () => { removeEventListener("pointermove", go); removeEventListener("pointerup", up); }; addEventListener("pointermove", go); addEventListener("pointerup", up); };
-["lV", "lO", "lM"].forEach(id => $(id).onpointerdown = e => { if (e.target.id !== id) return; const r = $("lanes").getBoundingClientRect(); seek((e.clientX - r.left) / Z); SEL = null; render(); });
+["lV", "lT", "lO", "lM"].forEach(id => $(id).onpointerdown = e => { if (e.target.id !== id) return; const r = $("lanes").getBoundingClientRect(); seek((e.clientX - r.left) / Z); SEL = null; render(); });
 function zoom(f, cx) { const sc = $("sc"), t = (sc.scrollLeft + (cx ?? sc.clientWidth / 2)) / Z; Z = Math.max(4, Math.min(600, Z * f)); render(); sc.scrollLeft = t * Z - (cx ?? sc.clientWidth / 2); }
 function zFit() { const total = lay().total || 30; Z = Math.max(4, Math.min(600, ($("sc").clientWidth - 40) / total)); render(); }
 $("zIn").onclick = () => zoom(1.4); $("zOut").onclick = () => zoom(1 / 1.4); $("zFit").onclick = zFit;
@@ -402,6 +421,7 @@ function cut() {
   const t = T;
   if (SEL && SEL.k === "o") { const o = find("o", SEL.id); if (o && t > o.start + 0.05 && t < o.end - 0.05) { snap(); const n = clone(o); n.id = uid(); o.end = t; n.start = t; P.ovs.push(n); render(); return; } }
   if (SEL && SEL.k === "m") { const m = find("m", SEL.id); if (m) { const lt = t - m.start; if (lt > 0.05 && lt < m.out - m.in - 0.05) { snap(); const n = clone(m); n.id = uid(); m.out = m.in + lt; n.in = m.out; n.start = t; m.fadeOut = 0; n.fadeIn = 0; P.music.push(n); render(); return; } } }
+  if (SEL && SEL.k === "t") { const m = find("t", SEL.id); if (m) { const lt = t - m.start; if (lt > 0.05 && lt < m.out - m.in - 0.05) { snap(); const n = clone(m); n.id = uid(); m.out = m.in + lt; n.in = m.out; n.start = t; P.teles.push(n); render(); return; } } }
   const { L: LL } = lay(), seg = [...LL].reverse().find(s => t > s.s + 0.05 && t < s.e - 0.05);
   if (!seg) return note("Place la tête de lecture sur un clip pour le couper");
   snap(); const c = seg.c, n = clone(c); n.id = uid(); const at = c.in + (t - seg.s); c.out = at; n.in = at; n.trans = { type: "none", dur: 0.5 };
@@ -412,11 +432,11 @@ function dup() {
   snap(); const it = find(SEL.k, SEL.id); if (!it) return; const n = clone(it); n.id = uid();
   if (SEL.k === "v") P.clips.splice(P.clips.indexOf(it) + 1, 0, n);
   else if (SEL.k === "o") { const len = it.end - it.start; n.start = it.end; n.end = it.end + len; P.ovs.push(n); }
-  else { n.start = it.start + (it.out - it.in); P.music.push(n); }
+  else { n.start = it.start + (it.out - it.in); arrOf(SEL.k).push(n); }
   SEL = { k: SEL.k, id: n.id }; render();
 }
 function del() {
-  if (!SEL) return; snap(); const arr = SEL.k === "v" ? P.clips : SEL.k === "o" ? P.ovs : P.music, i = arr.findIndex(x => x.id === SEL.id);
+  if (!SEL) return; snap(); const arr = arrOf(SEL.k), i = arr.findIndex(x => x.id === SEL.id);
   if (i >= 0) arr.splice(i, 1); SEL = null; render();
 }
 function undo() { if (!HIST.length) return; FUT.push(JSON.stringify(P)); P = JSON.parse(HIST.pop()); SEL = null; render(); dirty(); }
@@ -446,8 +466,9 @@ function inspector() {
   const it = SEL && find(SEL.k, SEL.id);
   if (!it) {
     const { total } = lay(), [OW, OH] = outSize();
-    I.innerHTML = `<h3>Projet</h3><div class="muted">${P.clips.length} clip(s) · ${P.music.length} son(s) · ${P.ovs.length} dash(s) · durée ${fT(total)}<br>Sortie ${OW}×${OH} à ${P.fmt.fps} i/s</div>
+    I.innerHTML = `<h3>Projet</h3><div class="muted">${P.clips.length} clip(s) · ${P.teles.length} télémétrie(s) · ${P.music.length} son(s) · ${P.ovs.length} dash(s) · durée ${fT(total)}<br>Sortie ${OW}×${OH} à ${P.fmt.fps} i/s</div>
       <p class="muted" style="margin-top:12px">Clique un bloc de la timeline pour le régler. Les bords d'un bloc se tirent pour raccourcir. Glisse un clip pour changer l'ordre.</p>
+      <p class="muted">Vidéo du téléphone + dash : « ＋ Vidéo » (ou glisse le fichier), puis « ＋ Télémétrie + son » et cale-la sous la vidéo. Les dashs suivent alors cette télémétrie.</p>
       <p class="muted">Transitions : choisis un clip (pas le premier) puis la transition « avec le clip d'avant ».</p>`;
     return;
   }
@@ -461,6 +482,14 @@ function inspector() {
       ${i > 0 ? `<label>Transition avec le clip d'avant <select data-key="trans.type">${TRANS.map(([v, n]) => `<option value="${v}" ${((it.trans || {}).type || "none") === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       ${rng("Durée de la transition", "trans.dur", 0.1, 3, 0.05, (it.trans || {}).dur || 0.5, " s")}` : `<p class="muted">Premier clip : pas de transition avant.</p>`}
       <div style="display:flex;gap:6px;margin-top:8px"><button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button><button data-act="speedup" title="Dupliquer">⧉</button></div>`;
+  } else if (SEL.k === "t") {
+    const inf = INFO[it.file] || {}, cl = inf.claps || [];
+    I.innerHTML = `<h3>📈 ${esc(it.name || it.file)}</h3><div class="muted">${(inf.tele || []).length} points · ${it.audio ? "🔊 son du jeu" : "pas de son"} · les dashs suivent cette télémétrie</div>
+      <div class="g2" style="margin-top:8px">${num("Commence à (s)", "start", it.start)}${num("Début (s)", "in", it.in)}${num("Fin (s)", "out", it.out)}</div>
+      ${it.audio ? rng("Volume du son", "vol", 0, 2, 0.05, it.vol ?? 1) : ""}
+      <p class="muted" style="margin-top:10px">Calage : glisse le bloc sous la vidéo, ou mets la tête de lecture sur ${cl.length ? "le bip / flash du début dans ta vidéo" : "un repère de ta vidéo"} et clique.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${cl.length ? `<button data-act="clap">🔔 Le bip est ici</button>` : ""}<button data-act="atplay">Commencer ici</button>${it.audio ? `<button data-act="mute">${(it.vol ?? 1) === 0 ? "🔊 Remettre le son" : "🔇 Couper le son"}</button>` : ""}</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><button data-act="n10">−0,1 s</button><button data-act="n1">−1 image</button><button data-act="p1">+1 image</button><button data-act="p10">+0,1 s</button></div>`;
   } else if (SEL.k === "m") {
     I.innerHTML = `<h3>🎵 ${esc(it.file)}</h3>
       <div class="g2">${num("Commence à (s)", "start", it.start)}${num("Début du son (s)", "in", it.in)}${num("Fin du son (s)", "out", it.out)}</div>
@@ -489,6 +518,9 @@ function inspector() {
     if (a === "mute") it.vol = (it.vol ?? 1) === 0 ? 1 : 0;
     if (a === "atplay") { if (SEL.k === "o") { const len = it.end - it.start; it.start = T; it.end = T + len; } else it.start = T; }
     if (a === "endhere" && T > it.start) it.end = T;
+    if (a === "clap") { const cl = (INFO[it.file] || {}).claps || []; if (cl.length) it.start = T - (cl[0] - it.in); }
+    const nud = { n10: -0.1, n1: -1 / (P.fmt.fps || 60), p1: 1 / (P.fmt.fps || 60), p10: 0.1 }[a]; if (nud) it.start += nud;
+    if (SEL.k === "t" && it.start < 0) { it.in = Math.min(it.out - 0.1, it.in - it.start); it.start = 0; }
     if (a === "whole") { it.start = 0; it.end = Math.max(0.5, lay().total); }
     if (a === "speedup") { dup(); return; }
     render(); });
@@ -523,8 +555,22 @@ $("aVid").onclick = async () => {
       await loadInfo(v.file); snap();
       if (P.fmt.mode === "orig" && !P.clips.length && m.w) { P.fmt.ow = m.w; P.fmt.oh = m.h; }
       P.clips.push({ id: uid(), file: v.file, name: v.car || v.game || v.file, in: 0, out: m.dur, dur: m.dur, vw: m.w, vh: m.h, vol: 1, trans: { type: "none", dur: 0.5 } });
-      SEL = { k: "v", id: P.clips[P.clips.length - 1].id }; render(); zFit(); note("Vidéo ajoutée"); } }))]]);
+      SEL = { k: "v", id: P.clips[P.clips.length - 1].id }; render(); zFit(); note("Vidéo ajoutée"); } }))]], `<button id="vUp" class="red">⬆ Importer des vidéos</button>`);
+  $("vUp").onclick = () => $("vFile").click();
 };
+async function importVideos(files) {
+  const list = [...files].filter(f => /\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mts|m2ts|ts|3gp)$/i.test(f.name)); if (!list.length) { note("Aucune vidéo reconnue"); return; }
+  let ok = 0;
+  for (const f of list) {
+    note("Import de " + f.name + " (" + (f.size / 1e6).toFixed(0) + " Mo)… les formats iPhone/MKV sont convertis, ça peut durer", 600000);
+    try { const r = await (await fetch("api/video/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f })).json();
+      if (r.ok) ok++; else note(f.name + " : " + (r.error || "import raté"), 6000); } catch (e) { note(f.name + " : import raté", 6000); }
+  }
+  if (ok) { note(ok + " vidéo" + (ok > 1 ? "s" : "") + " importée" + (ok > 1 ? "s" : "") + " : ajoute-la depuis ＋ Vidéo", 5000); if ($("dlg").classList.contains("on") && DLG && DLG.startsWith("Ajouter une vidéo")) $("aVid").click(); }
+}
+$("vFile").onchange = async () => { const fl = [...$("vFile").files]; $("vFile").value = ""; await importVideos(fl); };
+addEventListener("dragover", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
+addEventListener("drop", e => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); importVideos(e.dataTransfer.files); } });
 $("aMus").onclick = async () => {
   const l = await api("api/music").catch(() => []);
   dlg("Ajouter une musique / un son (à la tête de lecture)", [["Mes sons", l.map(m => ({ key: "m:" + m.file, name: m.file, sub: (m.size / 1e6).toFixed(1) + " Mo", noimg: true,
@@ -536,6 +582,16 @@ $("aMus").onclick = async () => {
 $("mFile").onchange = async () => { for (const f of $("mFile").files) { note("Import de " + f.name + "…");
     const r = await (await fetch("api/music/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f })).json(); if (!r.ok) note(r.error || "Import raté"); }
   $("mFile").value = ""; $("aMus").click(); };
+$("aTel").onclick = async () => {
+  const l = await api("api/teles").catch(() => []);
+  dlg("Ajouter télémétrie + son (sous la vidéo, à calage manuel)", [["Enregistrements RSIM Dash", l.map(m => ({ key: "t:" + m.file, noimg: true,
+    name: (m.car || m.game || m.file) + (m.audio ? " 🔊" : ""), sub: `${m.track || ""} ${new Date(m.mtime * 1000).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ${Math.round(m.duration || 0)} s · ${m.points} pts${m.audio ? " · son" : " · sans son"}`,
+    add: async () => { await loadInfo(m.file); const d = +m.duration || 1; snap();
+      P.teles.push({ id: uid(), file: m.file, audio: m.audio || "", name: m.car || m.game || m.file, start: 0, in: 0, out: d, dur: d, vol: 1 });
+      SEL = { k: "t", id: P.teles[P.teles.length - 1].id }; render();
+      note("Télémétrie ajoutée : cale-la sous ta vidéo (bouton « 🔔 Le bip est ici » ou glisse le bloc)", 5000); } }))]],
+    `<span class="muted">Dans RSIM Dash : Capture vidéo › « 📈 Télémétrie + son »</span>`);
+};
 async function rrReady() {
   if (RR) return RR; const f = $("rr");
   for (let i = 0; i < 100 && !(f.contentWindow && f.contentWindow.RR); i++) await new Promise(r => setTimeout(r, 100));

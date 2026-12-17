@@ -466,6 +466,8 @@ def make_handler(st):
                     return self.send(200, st.cap.probe(force=True))
                 if p == "/api/videos":
                     return self.send(200, st.cap.list())
+                if p == "/api/teles":                     # telemetrie + son enregistres par RSIM Dash (sans ecran)
+                    return self.send(200, st.cap.tele_list())
                 if p == "/api/video":
                     path = st.cap.safe(g("f"))
                     j = os.path.splitext(path)[0] + ".json" if path else ""
@@ -498,6 +500,12 @@ def make_handler(st):
             n = int(self.headers.get("Content-Length") or 0)
             if p == "/api/export/frame":                  # image PNG brute (pas de JSON)
                 return self.send(200, st.exp.frame((q.get("id") or [""])[0], self.rfile.read(n)))
+            if p == "/api/video/upload":                  # video de l'exterieur, fichier brut lu par morceaux, nom dans ?name=
+                try:
+                    return self.send(200, st.cap.video_import(unquote((q.get("name") or [""])[0]), self.rfile, n))
+                except Exception as e:
+                    print("  ! import video : %s" % e)
+                    return self.send(500, {"ok": False, "error": str(e)})
             if p == "/api/music/upload":                  # fichier son brut, nom dans ?name=
                 return self.send(200, st.studio.music_save(unquote((q.get("name") or [""])[0]), self.rfile.read(n)))
             try:
