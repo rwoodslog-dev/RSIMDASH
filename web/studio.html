@@ -112,6 +112,8 @@
     <button id="tDel" title="Supprimer (Suppr)">🗑 Supprimer</button>
     <button id="tUndo" title="Annuler (Ctrl+Z)">↶</button><button id="tRedo" title="Rétablir (Ctrl+Y)">↷</button>
     <span style="flex:1"></span>
+    <button id="bMag" title="Aimant : les bords des blocs se collent entre eux, à la tête de lecture et à la fin (Alt = sans aimant)">🧲 Aimant</button>
+    <button id="bEndAll" title="Coupe vidéo, télémétrie, dashs et sons à la tête de lecture : tout s'arrête au même moment">⇥ Tout finir ici</button>
     <span class="muted">Zoom</span><button id="zOut">−</button><button id="zIn">＋</button><button id="zFit">Tout voir</button>
   </div>
   <div class="tlw">
@@ -123,6 +125,7 @@
       <div class="lane" id="lO"></div>
       <div class="lane" id="lM"></div>
       <div class="ph" id="ph"></div>
+      <div id="snapL" style="position:absolute;top:0;bottom:0;width:2px;background:#4fd1ff;box-shadow:0 0 6px #4fd1ff;pointer-events:none;z-index:6;display:none"></div>
     </div></div>
   </div>
 </div>
@@ -390,13 +393,42 @@ function render() {
 }
 const arrOf = k => k === "v" ? P.clips : k === "o" ? P.ovs : k === "t" ? P.teles : P.music;
 const find = (k, id) => arrOf(k).find(x => x.id === id);
+/* aimant : points de calage = debut, fin, tete de lecture, bords de tous les autres blocs */
+let MAG = true; try { MAG = localStorage.getItem("rsimMag") !== "0"; } catch (e) {}
+function magPts(skipK, skipId) {
+  const { L: LL, total } = lay(), pts = [0, T, total];
+  LL.forEach(x => { if (!(skipK === "v" && x.c.id === skipId)) pts.push(x.s, x.e); });
+  P.teles.concat(P.music).forEach(m => { if (m.id !== skipId) pts.push(m.start, m.start + m.out - m.in); });
+  P.ovs.forEach(o => { if (o.id !== skipId) pts.push(o.start, o.end); });
+  return pts;
+}
+function magnet(pts, ev, ...cands) {   // -> decalage a appliquer (0 si rien de proche) ; affiche le trait de calage
+  const L = $("snapL"); if (!MAG || ev.altKey) { L.style.display = "none"; return 0; }
+  let best = null; for (const c of cands) for (const p of pts) { const d = p - c; if (Math.abs(d) * Z <= 10 && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, p }; }
+  if (!best) { L.style.display = "none"; return 0; }
+  L.style.display = ""; L.style.left = (best.p * Z) + "px"; return best.d;
+}
+$("bMag").onclick = () => { MAG = !MAG; try { localStorage.setItem("rsimMag", MAG ? "1" : "0"); } catch (e) {} $("bMag").classList.toggle("on", MAG); $("bMag").style.borderColor = MAG ? "var(--a)" : ""; };
+$("bMag").style.borderColor = MAG ? "var(--a)" : "";
+$("bEndAll").onclick = () => {
+  const { L: LL } = lay(); if (T <= 0.05) return note("Place la tête de lecture là où tout doit s'arrêter");
+  snap(); let n = 0;
+  const keep = []; LL.forEach(x => { if (x.s >= T - 0.01) { n++; return; } if (x.e > T) { x.c.out = x.c.in + (T - x.s); n++; } keep.push(x.c); }); P.clips = keep;
+  P.teles = P.teles.filter(m => m.start < T - 0.01); P.music = P.music.filter(m => m.start < T - 0.01);
+  P.teles.concat(P.music).forEach(m => { if (m.start + m.out - m.in > T) { m.out = m.in + (T - m.start); n++; } });
+  P.ovs = P.ovs.filter(o => o.start < T - 0.01); P.ovs.forEach(o => { if (o.end > T) { o.end = T; n++; } });
+  SEL = null; render(); note(n ? "Tout s'arrête à " + fT(T) + " (Ctrl+Z pour annuler)" : "Rien ne dépasse la tête de lecture");
+};
 function blkDown(e) {
   e.stopPropagation(); const b = e.currentTarget, k = b.dataset.k, id = b.dataset.id, it = find(k, id), edge = e.target.classList.contains("e") ? (e.target.classList.contains("l") ? "l" : "r") : "";
   SEL = { k, id }; snap(); const x0 = e.clientX, o = clone(it), dur = k === "v" || k === "m" || k === "t" ? (it.dur || 1e9) : 1e9;
   document.querySelectorAll(".blk").forEach(x => x.classList.toggle("sel", x === b)); inspector();
   let moved = false;
-  const C0L = lay().L.map(x => ({ id: x.c.id, c: x.s + x.len / 2 }));
-  const mv = ev => { const dt = (ev.clientX - x0) / Z; if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
+  const C0L = lay().L.map(x => ({ id: x.c.id, c: x.s + x.len / 2 })), PTS = magPts(k, id), S0 = k === "v" ? (lay().L.find(x => x.c.id === id) || {}).s || 0 : 0;
+  const mv = ev => { let dt = (ev.clientX - x0) / Z; if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
+    if (k === "v") { if (edge === "r") dt += magnet(PTS, ev, S0 + o.out - o.in + dt); }
+    else if (k === "o") dt += edge === "l" ? magnet(PTS, ev, o.start + dt) : edge === "r" ? magnet(PTS, ev, o.end + dt) : magnet(PTS, ev, o.start + dt, o.end + dt);
+    else { const e0 = o.start + o.out - o.in; dt += edge === "l" ? magnet(PTS, ev, o.start + dt) : edge === "r" ? magnet(PTS, ev, e0 + dt) : magnet(PTS, ev, o.start + dt, e0 + dt); }
     if (k === "v") {
       if (edge === "l") it.in = Math.max(0, Math.min(o.out - 0.1, o.in + dt));
       else if (edge === "r") it.out = Math.min(dur, Math.max(o.in + 0.1, o.out + dt));
@@ -414,7 +446,7 @@ function blkDown(e) {
       else it.start = Math.max(0, o.start + dt);
     }
     render(); };
-  const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (!moved) { HIST.pop(); } else dirty();
+  const up = () => { $("snapL").style.display = "none"; removeEventListener("pointermove", mv); removeEventListener("pointerup", up); if (!moved) { HIST.pop(); } else dirty();
     if (!moved && k !== "v") {} render(); };
   addEventListener("pointermove", mv); addEventListener("pointerup", up);
 }
