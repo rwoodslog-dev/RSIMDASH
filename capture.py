@@ -887,14 +887,14 @@ class Capture:
         dst = self.proxy_path(src)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         tmpo = dst + ".tmp.mp4"
-        vf = ["-vf", "scale=-2:'min(720,ih)':flags=bilinear,format=yuv420p"]
+        vf = ["-vf", "fps=30,scale=-2:'min(540,ih)':flags=fast_bilinear,format=yuv420p"]     # apercu : petit et 30 i/s = rapide
         tries = [["-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp", "-qp_i", "24", "-qp_p", "26"],
                  ["-c:v", "h264_nvenc", "-preset", "p1", "-cq", "26"],
                  ["-c:v", "h264_qsv", "-preset", "veryfast"],
                  ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26"]]
         t0 = time.time()
         for enc in tries:
-            code, _ = self.run(["-y", "-loglevel", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0?"] + vf + enc +
+            code, _ = self.run(["-y", "-loglevel", "error"] + (["-hwaccel", "auto"] if enc[1] != "libx264" else []) + ["-i", src, "-map", "0:v:0", "-map", "0:a:0?"] + vf + enc +
                                ["-g", "30", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", tmpo], 7200)
             if code == 0 and os.path.isfile(tmpo):
                 os.replace(tmpo, dst)
