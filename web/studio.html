@@ -335,22 +335,48 @@ function draw() {
     if (!ocv || ocv.width !== W || ocv.height !== H) { ocv = RR.canvas(W, H); octx = ocv.getContext("2d"); }
     octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, W, H); RR.drawAll(octx, ovsAt(t), frameAt(t, LL), W, H, t); sx.drawImage(ocv, 0, 0);
     const o = SEL && SEL.k === "o" ? P.ovs.find(x => x.id === SEL.id) : null, s = o && RR.size(o);
-    if (o && s && t >= o.start && t < o.end) { const dw = o.w * W, dh = dw * s.h / s.w;
+    if (o && s && t >= o.start && t < o.end) { const dw = o.w * W, dh = dw * s.h / s.w, R = cropBox(o, dw, dh);
       sx.save(); sx.translate(o.x * W + dw / 2, o.y * H + dh / 2); sx.rotate((o.rot || 0) * Math.PI / 180); sx.strokeStyle = "#E10600"; sx.lineWidth = 2 * dpr; sx.setLineDash([6 * dpr, 5 * dpr]);
-      sx.strokeRect(-dw / 2, -dh / 2, dw, dh); sx.restore(); }
+      sx.strokeRect(R.x0, R.y0, R.x1 - R.x0, R.y1 - R.y0); sx.setLineDash([]);
+      const hs = 7 * dpr; handles(R).forEach(h => { sx.fillStyle = h.k.length === 2 ? "#fff" : "#4fd1ff"; sx.strokeStyle = "#000"; sx.lineWidth = 1 * dpr;
+        if (h.k.length === 2) { sx.fillRect(h.x - hs, h.y - hs, hs * 2, hs * 2); sx.strokeRect(h.x - hs, h.y - hs, hs * 2, hs * 2); }
+        else { sx.beginPath(); sx.arc(h.x, h.y, hs, 0, 7); sx.fill(); sx.stroke(); } });
+      sx.restore(); }
   }
   $("tc").textContent = fT(t) + " / " + fT(total);
   $("ph").style.left = (t * Z) + "px";
   if (PLAY) { const sc = $("sc"), x = t * Z; if (x > sc.scrollLeft + sc.clientWidth - 40) sc.scrollLeft = x - 80; }
 }
-/* deplacer un dash a la souris sur l'apercu */
+/* zone visible d'un dash coupe (coordonnees locales, centre = 0) et poignees : coins = taille, milieux = couper */
+function cropBox(o, dw, dh) { return { x0: -dw / 2 + (+o.cl || 0) * dw, x1: dw / 2 - (+o.cr || 0) * dw, y0: -dh / 2 + (+o.ct || 0) * dh, y1: dh / 2 - (+o.cb || 0) * dh }; }
+function handles(R) { const mx = (R.x0 + R.x1) / 2, my = (R.y0 + R.y1) / 2;
+  return [{ k: "tl", x: R.x0, y: R.y0 }, { k: "tr", x: R.x1, y: R.y0 }, { k: "bl", x: R.x0, y: R.y1 }, { k: "br", x: R.x1, y: R.y1 },
+    { k: "l", x: R.x0, y: my }, { k: "r", x: R.x1, y: my }, { k: "t", x: mx, y: R.y0 }, { k: "b", x: mx, y: R.y1 }]; }
+/* deplacer un dash a la souris sur l'apercu ; poignees : coins = redimensionner, ronds bleus = couper */
 st.addEventListener("pointerdown", e => {
   if (!RR) return; const r = st.getBoundingClientRect(), px = (e.clientX - r.left) * VW / r.width, py = (e.clientY - r.top) * VH / r.height;
+  const so = SEL && SEL.k === "o" ? P.ovs.find(x => x.id === SEL.id) : null, ss = so && RR.size(so);
+  if (so && ss && T >= so.start && T < so.end) {
+    const dw = so.w * VW, dh = dw * ss.h / ss.w, cx = so.x * VW + dw / 2, cy = so.y * VH + dh / 2, a = -(so.rot || 0) * Math.PI / 180;
+    const loc = (X, Y) => { const dx = X - cx, dy = Y - cy; return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; };
+    const [lx0, ly0] = loc(px, py), tol = 14 * VW / r.width, h = handles(cropBox(so, dw, dh)).find(h => Math.hypot(h.x - lx0, h.y - ly0) <= tol);
+    if (h) { snap(); const w0 = so.w, d0 = Math.hypot(h.x, h.y) || 1;
+      const mv = ev => { const [lx, ly] = loc((ev.clientX - r.left) * VW / r.width, (ev.clientY - r.top) * VH / r.height);
+        if (h.k.length === 2) {          // coin : taille, centre fixe
+          so.w = Math.max(0.02, Math.min(3, w0 * Math.hypot(lx, ly) / d0)); const nw = so.w * VW, nh = nw * ss.h / ss.w; so.x = (cx - nw / 2) / VW; so.y = (cy - nh / 2) / VH;
+        } else {                         // milieu d'un bord : couper ce cote
+          const cl = +so.cl || 0, cr = +so.cr || 0, ct = +so.ct || 0, cb = +so.cb || 0, c = v => Math.max(0, Math.min(0.95, v));
+          if (h.k === "l") so.cl = Math.min(c((lx + dw / 2) / dw), 0.95 - cr); if (h.k === "r") so.cr = Math.min(c((dw / 2 - lx) / dw), 0.95 - cl);
+          if (h.k === "t") so.ct = Math.min(c((ly + dh / 2) / dh), 0.95 - cb); if (h.k === "b") so.cb = Math.min(c((dh / 2 - ly) / dh), 0.95 - ct);
+        } dirty(); };
+      const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); inspector(); };
+      addEventListener("pointermove", mv); addEventListener("pointerup", up); return; }
+  }
   const list = ovsAt(T);
   for (let i = list.length - 1; i >= 0; i--) { const o = list[i], s = RR.size(o); if (!s) continue;
     const dw = o.w * VW, dh = dw * s.h / s.w, cx = o.x * VW + dw / 2, cy = o.y * VH + dh / 2, a = -(o.rot || 0) * Math.PI / 180, dx = px - cx, dy = py - cy;
-    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
-    if (Math.abs(lx) <= dw / 2 && Math.abs(ly) <= dh / 2) { snap(); SEL = { k: "o", id: o.id }; render(); const x0 = o.x, y0 = o.y;
+    const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a), R = cropBox(o, dw, dh);
+    if (lx >= R.x0 && lx <= R.x1 && ly >= R.y0 && ly <= R.y1) { snap(); SEL = { k: "o", id: o.id }; render(); const x0 = o.x, y0 = o.y;
       const mv = ev => { o.x = x0 + ((ev.clientX - r.left) * VW / r.width - px) / VW; o.y = y0 + ((ev.clientY - r.top) * VH / r.height - py) / VH; };
       const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); inspector(); };
       addEventListener("pointermove", mv); addEventListener("pointerup", up); return; } }
@@ -543,6 +569,9 @@ function inspector() {
       <div class="g2">${num("Apparaît à (s)", "start", it.start)}${num("Disparaît à (s)", "end", it.end)}</div>
       ${rng("Taille", "w", 0.02, 1.5, 0.005, it.w)}${rng("Rotation", "rot", -180, 180, 1, it.rot || 0, "°")}${rng("Opacité", "op", 0.05, 1, 0.05, it.op ?? 1)}
       ${rng("Position ↔", "x", -0.5, 1.2, 0.002, it.x)}${rng("Position ↕", "y", -0.5, 1.2, 0.002, it.y)}
+      <div class="muted" style="margin-top:6px">✂ Couper (ou tire les ronds bleus sur l'aperçu ; coins blancs = taille)</div>
+      ${rng("Gauche", "cl", 0, 0.95, 0.005, it.cl || 0)}${rng("Droite", "cr", 0, 0.95, 0.005, it.cr || 0)}${rng("Haut", "ct", 0, 0.95, 0.005, it.ct || 0)}${rng("Bas", "cb", 0, 0.95, 0.005, it.cb || 0)}
+      ${it.cl || it.cr || it.ct || it.cb ? `<button data-act="uncrop">Ne plus couper</button>` : ""}
       ${w ? "" : num("Page du dash", "page", it.page || 0, 1)}
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button data-act="whole">Toute la vidéo</button><button data-act="atplay">Commencer ici</button><button data-act="endhere">Finir ici</button></div>
       ${w ? `<div class="props">${Object.keys(w).filter(k => !SKIPP.includes(k) && w[k] !== null && typeof w[k] !== "object").map(k => { const v = w[k];
@@ -560,6 +589,7 @@ function inspector() {
     if (a === "mute") it.vol = (it.vol ?? 1) === 0 ? 1 : 0;
     if (a === "atplay") { if (SEL.k === "o") { const len = it.end - it.start; it.start = T; it.end = T + len; } else it.start = T; }
     if (a === "endhere" && T > it.start) it.end = T;
+    if (a === "uncrop") { delete it.cl; delete it.cr; delete it.ct; delete it.cb; }
     if (a === "clap") { const cl = (INFO[it.file] || {}).claps || []; if (cl.length) it.start = T - (cl[0] - it.in); }
     const nud = { n10: -0.1, n1: -1 / efps(), p1: 1 / efps(), p10: 0.1 }[a]; if (nud) it.start += nud;
     if (SEL.k === "t" && it.start < 0) { it.in = Math.min(it.out - 0.1, it.in - it.start); it.start = 0; }

@@ -70,7 +70,10 @@ window.RR = {
     for (const o of L) {
       const d = o.def || CACHE[o.dash]; if (!d) continue;
       const k = (o.w * W) / d.w, dw = o.w * W, dh = dw * d.h / d.w, cx = o.x * W - ox + dw / 2, cy = o.y * H - oy + dh / 2;
-      c.save(); c.translate(cx, cy); if (o.rot) c.rotate(o.rot * Math.PI / 180); c.translate(-dw / 2, -dh / 2); c.scale(k, k);
+      c.save(); c.translate(cx, cy); if (o.rot) c.rotate(o.rot * Math.PI / 180); c.translate(-dw / 2, -dh / 2);
+      const cl = +o.cl || 0, cr = +o.cr || 0, ct = +o.ct || 0, cb = +o.cb || 0;      // partie coupee (fractions du dash)
+      if (cl || cr || ct || cb) { c.beginPath(); c.rect(cl * dw, ct * dh, dw * (1 - cl - cr), dh * (1 - ct - cb)); c.clip(); }
+      c.scale(k, k);
       c.globalAlpha = o.op == null ? 1 : o.op;
       try { RSIMC.draw(c, frame, d, o.page || 0, t); } catch (e) {}
       c.restore();
