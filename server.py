@@ -350,8 +350,10 @@ def make_handler(st):
             except Exception:
                 return self.send(502, {"error": "RSIM Dash injoignable (lance RSIM Dash)"})
 
-        def media(self, name, download=False, photo=False, music=False):
+        def media(self, name, download=False, photo=False, music=False, apercu=False):
             path = (st.studio.music_path if music else st.cap.photo_path if photo else st.cap.safe)(unquote(name))
+            if apercu and path:                       # apercu leger d'une video que le navigateur ne lit pas (HEVC...)
+                path = st.cap.proxy_path(path)
             if not path or not os.path.isfile(path):
                 return self.send(404, {"error": "introuvable"})
             size = os.path.getsize(path)
@@ -398,7 +400,7 @@ def make_handler(st):
                 if p.startswith("/r/"):
                     return self.proxy(p[3:])
                 if p.startswith("/media/"):
-                    return self.media(p[7:], "dl" in q)
+                    return self.media(p[7:], "dl" in q, apercu="apercu" in q)
                 if p.startswith("/photo/"):
                     return self.media(p[7:], "dl" in q, photo=True)
                 if p.startswith("/music/"):

@@ -825,10 +825,14 @@ class Capture:
             os.remove(tmp)
             return {"ok": False, "error": "Aucune image vidéo dans ce fichier"}
         direct = (ext in (".mp4", ".m4v") and v == "h264" and "yuv420p" in vline and a in (None, "aac")) or (ext == ".webm" and v in ("vp8", "vp9", "av1"))
-        converted = not direct
+        converted, proxy = not direct, False
         if direct:
             out = base + (".webm" if ext == ".webm" else ".mp4")
             os.replace(tmp, out)
+        elif v in ("h264", "hevc", "av1", "vp9", "mpeg4") and self._remux(tmp, base + ".mp4", v, a):
+            # instantane : l'image n'est PAS reencodee (qualite d'origine pour l'export) ; apercu leger fait en fond si besoin
+            out, converted = base + ".mp4", False
+            proxy = not (v == "h264" and "yuv420p" in vline)
         else:
             out = base + ".mp4"
             code, err2 = self.run(["-y", "-loglevel", "error", "-i", tmp, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
@@ -843,12 +847,64 @@ class Capture:
         m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", err)
         dur = int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else 0
         fm = re.search(r"([\d.]+) fps", err)
+        wh = re.search(r"Video: .*?, (\d{2,5})x(\d{2,5})", err)
+        rot = re.search(r"rotate\s*:\s*-?(90|270)|rotation of -?(90|270)", err)
+        vw, vh = (int(wh[1]), int(wh[2])) if wh else (0, 0)
+        if rot:
+            vw, vh = vh, vw
         with open(base + ".json", "w", encoding="utf-8") as f:
-            json.dump({"kind": "import", "start": int(time.time()), "car": stem, "duration": round(dur, 2), "fps": int(round(float(fm[1]))) if fm else 0,
+            json.dump({"kind": "import", "start": int(time.time()), "car": stem, "duration": round(dur, 2), "fps": int(round(float(fm[1]))) if fm else 0, "w": vw, "h": vh,
                        "offset": 0.0, "tele": [], "file": os.path.basename(out)}, f, ensure_ascii=False, separators=(",", ":"))
         self.run(["-y", "-loglevel", "error", "-ss", "1" if dur > 2 else "0", "-i", out, "-frames:v", "1", "-vf", "scale=480:-2", base + ".jpg"], 30)
-        print("  > Video importee : %s (%s)" % (os.path.basename(out), "convertie" if converted else "copiee"))
-        return {"ok": True, "file": os.path.basename(out), "converted": converted}
+        if proxy:
+            threading.Thread(target=self._make_proxy, args=(out,), daemon=True).start()
+        print("  > Video importee : %s (%s)" % (os.path.basename(out), "convertie" if converted else "copiee, apercu en preparation" if proxy else "copiee"))
+        return {"ok": True, "file": os.path.basename(out), "converted": converted, "proxy": proxy}
+
+    def _remux(self, tmp, out, v, a):
+        """Change juste l'emballage en MP4 (secondes) : video copiee telle quelle, son en AAC si besoin."""
+        tag = ["-tag:v", "hvc1"] if v == "hevc" else []
+        ca = ["-c:a", "copy"] if a in (None, "aac") else ["-c:a", "aac", "-b:a", "192k"]
+        code, _ = self.run(["-y", "-loglevel", "error", "-i", tmp, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"] + tag + ca + ["-movflags", "+faststart", out], 600)
+        if code == 0 and os.path.isfile(out) and os.path.getsize(out) > 0:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return True
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+        return False
+
+    @staticmethod
+    def proxy_path(path):
+        return os.path.join(os.path.dirname(path), ".apercu", os.path.splitext(os.path.basename(path))[0] + ".mp4")
+
+    def _make_proxy(self, src):
+        """Apercu 720p H.264 pour la lecture dans l'appli (HEVC, 10 bits...). L'export utilise toujours l'original."""
+        dst = self.proxy_path(src)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        tmpo = dst + ".tmp.mp4"
+        vf = ["-vf", "scale=-2:'min(720,ih)':flags=bilinear,format=yuv420p"]
+        tries = [["-c:v", "h264_amf", "-quality", "speed", "-rc", "cqp", "-qp_i", "24", "-qp_p", "26"],
+                 ["-c:v", "h264_nvenc", "-preset", "p1", "-cq", "26"],
+                 ["-c:v", "h264_qsv", "-preset", "veryfast"],
+                 ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26"]]
+        t0 = time.time()
+        for enc in tries:
+            code, _ = self.run(["-y", "-loglevel", "error", "-i", src, "-map", "0:v:0", "-map", "0:a:0?"] + vf + enc +
+                               ["-g", "30", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", tmpo], 7200)
+            if code == 0 and os.path.isfile(tmpo):
+                os.replace(tmpo, dst)
+                print("  > Apercu pret : %s (%s, %.0f s)" % (os.path.basename(src), enc[1], time.time() - t0))
+                return
+        try:
+            os.remove(tmpo)
+        except OSError:
+            pass
+        print("  ! Apercu impossible : %s" % os.path.basename(src))
 
     # ------------------------------------------------------------ bibliotheque
     def libs(self):
@@ -923,6 +979,10 @@ class Capture:
                 os.remove(os.path.splitext(p)[0] + ext)
             except OSError:
                 pass
+        try:
+            os.remove(self.proxy_path(p))
+        except OSError:
+            pass
         return True
 
     def set_layout(self, name, layout, extra=None):

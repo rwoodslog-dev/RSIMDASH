@@ -142,7 +142,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&am
 const clone = o => JSON.parse(JSON.stringify(o));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const api = async (u, body) => { const r = await fetch(u, body === undefined ? { cache: "no-store" } : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return r.json(); };
-const note = (m, ms = 2600) => { const b = document.createElement("div"); b.className = "note"; b.textContent = m; document.body.appendChild(b); setTimeout(() => b.remove(), ms); };
+const note = (m, ms = 2600) => { const b = document.createElement("div"); b.className = "note"; b.textContent = m; document.body.appendChild(b); setTimeout(() => b.remove(), ms); return b; };
 const fT = s => { s = Math.max(0, s || 0); return `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`; };
 const TRANS = [["none", "Coupe franche"], ["fade", "Fondu"], ["dissolve", "Fondu dissous"], ["fadeblack", "Fondu au noir"], ["fadewhite", "Fondu au blanc"], ["wipeleft", "Volet ←"],
   ["wiperight", "Volet →"], ["wipeup", "Volet ↑"], ["wipedown", "Volet ↓"], ["slideleft", "Glisse ←"], ["slideright", "Glisse →"], ["slideup", "Glisse ↑"], ["slidedown", "Glisse ↓"],
@@ -201,7 +201,13 @@ async function loadInfo(file) {
 
 /* ====================== lecture / apercu ====================== */
 const V = [$("v0"), $("v1")], st = $("st"), sx = st.getContext("2d"), AUD = {};
-V.forEach(v => { v.muted = false; v.addEventListener("loadedmetadata", () => { const c = P && P.clips.find(c => c.file === v.dataset.f); if (c && !c.vw) { c.vw = v.videoWidth; c.vh = v.videoHeight; } }); });
+/* video illisible par le navigateur (HEVC du telephone...) : on lit l'apercu leger, prepare en fond a l'import */
+function useApercu(v) { if (!v.dataset.f || v.dataset.ap) return; v.dataset.ap = "1"; const f = v.dataset.f;
+  const tryIt = () => { if (v.dataset.f !== f) return; v.src = "media/" + encodeURIComponent(f) + "?apercu=1&t=" + Date.now(); };
+  v.onerror = () => { if (v.dataset.f === f && v.dataset.ap) { note("Aperçu en préparation… (l'export utilisera la vidéo d'origine)", 2500); setTimeout(tryIt, 4000); } }; tryIt(); }
+V.forEach(v => { v.addEventListener("error", () => { if (!v.dataset.ap) useApercu(v); });
+  v.addEventListener("loadedmetadata", () => { if (!v.videoWidth && !v.dataset.ap) useApercu(v); });
+  v.muted = false; v.addEventListener("loadedmetadata", () => { const c = P && P.clips.find(c => c.file === v.dataset.f); if (c && !c.vw) { c.vw = v.videoWidth; c.vh = v.videoHeight; } }); });
 function now() { return PLAY ? C0 + (performance.now() - P0) / 1000 : T; }
 function play(on) {
   const total = lay().total; if (!total) return;
@@ -214,7 +220,7 @@ $("pp").onclick = () => play(); $("bStart").onclick = () => seek(0); $("bEnd").o
 /* video source : un element pour les clips pairs, un pour les impairs (transitions = deux images a la fois) */
 function syncVideo(seg, t, active) {
   const v = V[seg.i % 2], c = seg.c, src = "media/" + encodeURIComponent(c.file);
-  if (v.dataset.f !== c.file) { v.dataset.f = c.file; v.src = src; }
+  if (v.dataset.f !== c.file) { v.dataset.f = c.file; delete v.dataset.ap; v.onerror = null; v.src = src; }
   const ts = c.in + Math.max(0, t - seg.s);
   if (!active) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - c.in) > 0.05 && v.readyState) v.currentTime = c.in; return v; }
   v.volume = Math.max(0, Math.min(1, c.vol ?? 1));
@@ -551,7 +557,10 @@ $("aVid").onclick = async () => {
   const vids = await api("api/videos").catch(() => []);
   dlg("Ajouter une vidéo (à la fin)", [["Mes vidéos", vids.map(v => ({ key: "v:" + v.file, name: v.car || v.game || v.file, sub: `${v.track || ""} ${v.duration ? Math.round(v.duration) + " s" : ""}${v.telePts ? " · 📈" : ""}${v.lib ? " · RSIM Dash" : ""}`,
     img: v.thumb ? "media/" + encodeURIComponent(v.file.replace(/\.(mp4|webm)$/i, ".jpg")) : "",
-    add: async () => { const m = await meta("media/" + encodeURIComponent(v.file)); if (!m.dur) throw new Error("vidéo illisible");
+    add: async () => { let m = await meta("media/" + encodeURIComponent(v.file));
+      if (!m.dur || !m.w) { const m2 = await meta("media/" + encodeURIComponent(v.file) + "?apercu=1"); m = { dur: m2.dur || +v.duration || m.dur, w: 0, h: 0 }; }
+      if (v.w && v.h) { m.w = v.w; m.h = v.h; }      // taille d'origine (l'apercu est plus petit)
+      if (!m.dur) throw new Error("vidéo illisible");
       await loadInfo(v.file); snap();
       if (P.fmt.mode === "orig" && !P.clips.length && m.w) { P.fmt.ow = m.w; P.fmt.oh = m.h; }
       P.clips.push({ id: uid(), file: v.file, name: v.car || v.game || v.file, in: 0, out: m.dur, dur: m.dur, vw: m.w, vh: m.h, vol: 1, trans: { type: "none", dur: 0.5 } });
@@ -562,9 +571,10 @@ async function importVideos(files) {
   const list = [...files].filter(f => /\.(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mts|m2ts|ts|3gp)$/i.test(f.name)); if (!list.length) { note("Aucune vidéo reconnue"); return; }
   let ok = 0;
   for (const f of list) {
-    note("Import de " + f.name + " (" + (f.size / 1e6).toFixed(0) + " Mo)… les formats iPhone/MKV sont convertis, ça peut durer", 600000);
+    const nb = note("Import de " + f.name + " (" + (f.size / 1e6).toFixed(0) + " Mo)…", 600000);
     try { const r = await (await fetch("api/video/upload?name=" + encodeURIComponent(f.name), { method: "POST", body: f })).json();
       if (r.ok) ok++; else note(f.name + " : " + (r.error || "import raté"), 6000); } catch (e) { note(f.name + " : import raté", 6000); }
+    nb.remove();
   }
   if (ok) { note(ok + " vidéo" + (ok > 1 ? "s" : "") + " importée" + (ok > 1 ? "s" : "") + " : ajoute-la depuis ＋ Vidéo", 5000); if ($("dlg").classList.contains("on") && DLG && DLG.startsWith("Ajouter une vidéo")) $("aVid").click(); }
 }
