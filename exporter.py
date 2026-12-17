@@ -90,6 +90,19 @@ class Exporter:
             threading.Thread(target=self._read_err, args=(self.job,), daemon=True).start()
             return {"ok": True, "id": self.job["id"], "enc": enc_name, "out": os.path.basename(out), "ow": ow, "oh": oh}
 
+    def _fc_opt(self):
+        """Filtre lu depuis un fichier : « -/filter_complex » depuis ffmpeg 7 (l'ancien -filter_complex_script a disparu en 8)."""
+        if getattr(self, "_fco", None) is None:
+            self._fco = "-filter_complex_script"
+            try:
+                out = subprocess.run([self.cap.ffmpeg, "-hide_banner", "-version"], capture_output=True, timeout=15, creationflags=NOWIN).stdout.decode("utf-8", "replace")
+                m = re.search(r"ffmpeg version (?:n)?(\d+)\.", out)
+                if not m or int(m[1]) >= 7:              # version 7+ ou build « git » (N-xxxx) : nouvelle syntaxe
+                    self._fco = "-/filter_complex"
+            except Exception:
+                pass
+        return self._fco
+
     def start_project(self, studio, d):
         """Export d'un projet du Studio. d = {project, x, y, w, h, frames} (w > 0 : la page envoie les images des dashs)."""
         with self.lock:
@@ -111,7 +124,7 @@ class Exporter:
             enc, enc_name = self.encoder()
             pipe = ["-f", "image2pipe", "-framerate", str(fps), "-c:v", "png", "-i", "pipe:0"] if ov else []
             cmd = [self.cap.ffmpeg, "-hide_banner", "-y", "-loglevel", "error", "-stats", "-stats_period", "0.5"] + ins + pipe + \
-                  ["-filter_complex_script", script, "-map", "[vout]", "-map", "[aout]"] + enc + \
+                  [self._fc_opt(), script, "-map", "[vout]", "-map", "[aout]"] + enc + \
                   ["-c:a", "aac", "-b:a", "192k", "-r", str(fps), "-t", "%.3f" % total, "-movflags", "+faststart", out]
             print("  > Export Studio :", " ".join(cmd[1:]))
             try:

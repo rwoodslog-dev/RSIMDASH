@@ -483,6 +483,8 @@ def make_handler(st):
                 # ---- studio (montage sur timeline)
                 if p == "/api/projects":
                     return self.send(200, st.studio.projects())
+                if p == "/api/ensembles":                 # ensembles de dashs enregistres (placements reutilisables)
+                    return self.send(200, load_json(os.path.join(BASE, "studio_ensembles.json"), []) or [])
                 if p == "/api/project":
                     pr = st.studio.project(g("id"))
                     return self.send(200 if pr else 404, pr or {"error": "introuvable"})
@@ -578,6 +580,14 @@ def make_handler(st):
                     return self.send(200, st.studio.save(data))
                 if p == "/api/project/delete":
                     return self.send(200, st.studio.delete(data.get("id")))
+                if p == "/api/ensembles":                 # {name, items, fmt} : ajoute/remplace ; {name, delete:true} : supprime
+                    f = os.path.join(BASE, "studio_ensembles.json")
+                    lst = [e for e in (load_json(f, []) or []) if e.get("name") != data.get("name")]
+                    if not data.get("delete"):
+                        lst.insert(0, {"name": str(data.get("name") or "Ensemble")[:60], "items": data.get("items") or [], "fmt": data.get("fmt") or {},
+                                       "t": int(time.time())})
+                    save_json(f, lst)
+                    return self.send(200, lst)
                 if p == "/api/music/delete":
                     return self.send(200, st.studio.music_delete(data.get("f")))
                 if p == "/api/project/export":

@@ -104,6 +104,7 @@
     <button id="aTel">＋ Télémétrie + son</button>
     <button id="aMus">＋ Musique / son</button>
     <button id="aOv">＋ Dash, overlay, élément</button>
+    <button id="aEns" title="Garde tous les dashs placés (positions, tailles) pour les prochains montages">💾 Enregistrer l'ensemble</button>
     <span style="width:12px"></span>
     <button id="tCut" title="Couper à la tête de lecture (S)">✂ Couper</button>
     <button id="tDup" title="Dupliquer (Ctrl+D)">⧉ Dupliquer</button>
@@ -619,14 +620,32 @@ function addOv(o, full) {
   snap(); P.ovs.push(Object.assign({ id: uid(), start: T >= total - 0.2 ? 0 : T, end: total, op: 1, page: 0, rot: 0 }, o));
   SEL = { k: "o", id: P.ovs[P.ovs.length - 1].id }; render(); note("« " + (o.name || "élément") + " » ajouté jusqu'à la fin : règle sa durée sur la timeline");
 }
+/* ensembles de dashs : tous les dashs/overlays places, gardes pour les prochains montages */
+async function saveEnsemble() {
+  const vis = P.ovs.filter(o => T >= o.start && T < o.end), src = vis.length ? vis : P.ovs;
+  if (!src.length) return note("Place d'abord tes dashs / overlays");
+  const name = (prompt("Nom de l'ensemble (" + src.length + " élément" + (src.length > 1 ? "s" : "") + ")", P.name || "Mon ensemble") || "").trim(); if (!name) return;
+  const items = src.map(o => { const c = clone(o); delete c.id; delete c.start; delete c.end; return c; });
+  await api("api/ensembles", { name, items, fmt: { mode: P.fmt.mode, ow: P.fmt.ow, oh: P.fmt.oh } }); note("Ensemble « " + name + " » enregistré (" + items.length + ")", 3500);
+}
+async function applyEnsemble(e) {
+  for (const it of e.items) if (it.dash) await RR.dash(it.dash).catch(() => {});
+  const total = lay().total || 10, st = T >= total - 0.2 ? 0 : T; snap();
+  e.items.forEach(it => P.ovs.push(Object.assign(clone(it), { id: uid(), start: st, end: total })));
+  if (e.fmt && e.fmt.mode && e.fmt.mode !== P.fmt.mode) note("Ensemble fait pour un autre format : vérifie les positions", 4000);
+  SEL = null; render(); note("« " + e.name + " » : " + e.items.length + " élément(s) ajouté(s) jusqu'à la fin", 3500);
+}
+$("aEns").onclick = saveEnsemble;
 $("aOv").onclick = async () => {
   try { await rrReady(); } catch (e) { return note(e.message); }
-  const [dl, ov] = await Promise.all([RR.list().catch(() => []), RR.overlays()]);
+  const [dl, ov, ens] = await Promise.all([RR.list().catch(() => []), RR.overlays(), api("api/ensembles").catch(() => [])]);
   const metaD = {}; (ov.dashes || []).forEach(d => metaD[d.id] = d);
   const kind = d => { const c = (metaD[d.id] || {}).cat || ""; return /^pack/.test(d.id) ? "pack" : /^ovl_/.test(d.id) || /overlay/i.test(c) ? "ovl" : /^(bb|bbg)_/.test(d.id) || /button box/i.test(c) ? "box" : "dash"; };
   const dI = (d, full) => ({ key: "d:" + d.id, name: d.name || d.id, sub: (metaD[d.id] || {}).cat || "", def: () => RR.dash(d.id), add: async () => { await RR.dash(d.id); addOv({ dash: d.id, name: d.name || d.id }, full); } });
   const car = (P.clips[0] && (INFO[P.clips[0].file] || {}).car) || "";
   const tabs = [
+    ["⭐ Mes ensembles", ens.map(e => ({ key: "s:" + e.name, noimg: true, name: e.name, sub: e.items.length + " élément(s) · " + new Date(e.t * 1000).toLocaleDateString("fr-FR"),
+      add: () => applyEnsemble(e) }))],
     ["Dashs", dl.filter(d => kind(d) === "dash").map(d => dI(d))],
     ["Overlays", (ov.list || []).filter(o => o.dash).map(o => ({ key: "o:" + o.id, name: "★ " + o.name, sub: "Overlay en jeu", def: () => RR.dash(o.dash), add: async () => { await RR.dash(o.dash); addOv({ dash: o.dash, name: o.name }); } }))
       .concat(dl.filter(d => kind(d) === "ovl").map(d => dI(d)))],
@@ -637,7 +656,12 @@ $("aOv").onclick = async () => {
   RR.catalog().forEach(([n, ic, items]) => tabs.push([ic + " " + n, items.map((it, j) => ({ key: "e:" + n + j, name: it[0], sub: it[1],
     img: it[1] === "image" && it[2] && it[2].src ? ((s0 => /^(data:|blob:|https?:|\/)/.test(s0) ? s0 : "r/" + s0)(RR.imgSrc(it[2].src))) : "",
     def: () => RR.widget(it[1], it[2]), add: async () => addOv({ def: Object.assign(await RR.widget(it[1], it[2]), { name: it[0] }), name: it[0] }) }))]));
-  dlg("Ajouter un dash, un overlay ou un élément (à la tête de lecture)", tabs);
+  dlg("Ajouter un dash, un overlay ou un élément (à la tête de lecture)", tabs,
+    `<button id="eSave">💾 Enregistrer mes dashs placés comme ensemble</button> <button id="eDel">🗑 Supprimer un ensemble</button>`);
+  if (!ens.length) DTAB = 1, dTabs(), dItems();
+  $("eSave").onclick = async () => { closeDlg(); await saveEnsemble(); };
+  $("eDel").onclick = async () => { const n = prompt("Nom de l'ensemble à supprimer :\n" + ens.map(e => "• " + e.name).join("\n")); if (!n) return;
+    if (!ens.some(e => e.name === n.trim())) return note("Ensemble introuvable"); await api("api/ensembles", { name: n.trim(), delete: true }); closeDlg(); note("Ensemble supprimé"); };
 };
 
 /* ====================== export ====================== */
